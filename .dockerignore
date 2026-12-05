@@ -1,0 +1,14 @@
+__pycache__
+*.pyc
+.pytest_cache
+.venv
+*.egg-info
+build
+dist
+data/agent.db
+data/agent.db-*
+.git
+docs
+tests
+benchmark
+examples

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>证据查看器 · LangGraph Agent</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="evidence-page">
+  <header class="evidence-topbar">
+    <a class="back-link" id="back-link" href="/">← 返回控制台</a>
+    <div class="evidence-heading">
+      <span class="evidence-mark">◎</span>
+      <span>证据查看器</span>
+    </div>
+    <span id="kind-badge" class="badge badge-idle">证据</span>
+  </header>
+
+  <main class="evidence-layout">
+    <section class="evidence-card">
+      <div class="evidence-kicker" id="kind-label">证据</div>
+      <h1 id="source">加载中…</h1>
+      <div class="evidence-badges" id="badges"></div>
+      <blockquote id="quote" class="evidence-quote">正在加载证据…</blockquote>
+      <div class="evidence-actions">
+        <button class="primary-btn" id="copy-quote" type="button">复制证据</button>
+        <a class="ghost-btn" id="open-thread" href="/">回到对话</a>
+      </div>
+      <p class="evidence-note" id="note"></p>
+    </section>
+
+    <section class="document-card">
+      <div class="doc-head">
+        <h2 id="doc-title">原文</h2>
+        <span id="doc-range" class="muted small"></span>
+      </div>
+      <pre id="doc-text" class="doc-text">正在加载原文…</pre>
+      <pre id="tool-json" class="doc-text" hidden></pre>
+    </section>
+  </main>
+
+  <div id="evidence-error" class="evidence-error" hidden></div>
+  <script src="/static/evidence.js"></script>
+</body>
+</html>

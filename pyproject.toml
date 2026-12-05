@@ -1,0 +1,50 @@
+[project]
+name = "langgraph-agent-rebuild"
+dynamic = ["version"]
+description = "基于 LangGraph 的多工具协同智能 Agent"
+requires-python = ">=3.10"
+dependencies = [
+    "langgraph>=0.2.0,<2.0",
+    "pydantic>=2.7.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0", "ruff>=0.6.0"]
+vector = ["sentence-transformers>=2.7.0"]
+
+[tool.setuptools]
+packages = ["agent_system", "agent_system.tools", "agent_system.llm"]
+
+[tool.setuptools.dynamic]
+version = {attr = "agent_system.__version__"}
+
+[tool.setuptools.package-data]
+agent_system = ["static/*.html", "static/*.css", "static/*.js"]
+
+# 非可编辑安装时把数据文件装到 sys.prefix/data，服务层会自动探测
+[tool.setuptools.data-files]
+"data/knowledge" = ["data/knowledge/*.md"]
+"data" = ["data/metrics.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+exclude = ["build", "dist", "data", "docs"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["agent_system"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

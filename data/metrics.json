@@ -1,0 +1,8 @@
+[
+  {"project": "alpha", "metric": "f1", "value": 0.62, "split": "dev"},
+  {"project": "alpha", "metric": "f1", "value": 0.58, "split": "test"},
+  {"project": "beta", "metric": "f1", "value": 0.71, "split": "dev"},
+  {"project": "beta", "metric": "f1", "value": 0.69, "split": "test"},
+  {"project": "gamma", "metric": "f1", "value": 0.55, "split": "dev"},
+  {"project": "gamma", "metric": "f1", "value": 0.53, "split": "test"}
+]

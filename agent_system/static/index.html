@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LangGraph Agent · 多工具协同控制台</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">LG</div>
+        <div>
+          <h1>Agent Console</h1>
+          <p>LangGraph 多工具协同</p>
+        </div>
+      </div>
+
+      <button id="new-chat" class="primary-btn">＋ 新对话</button>
+
+      <div class="side-section">
+        <div class="side-title">最近运行</div>
+        <div id="history-list" class="history-list">
+          <p class="muted small">加载中…</p>
+        </div>
+      </div>
+
+      <div class="side-section">
+        <div class="side-title">运行统计</div>
+        <div id="stats" class="stats-grid">
+          <div class="stat"><span id="stat-total">–</span><label>总任务</label></div>
+          <div class="stat"><span id="stat-answered">–</span><label>已回答</label></div>
+        </div>
+      </div>
+
+      <div class="side-section settings">
+        <div class="side-title">连接设置</div>
+        <label class="field-label" for="api-key">API Key（可选）</label>
+        <input id="api-key" type="password" placeholder="设置 AGENT_API_KEY 后填写" autocomplete="off" />
+        <p class="muted tiny">仅保存在本地浏览器，用于 X-API-Key。</p>
+      </div>
+    </aside>
+
+    <main class="chat">
+      <header class="topbar">
+        <div>
+          <h2>任务对话</h2>
+          <p class="muted small">thread: <code id="thread-id">–</code></p>
+        </div>
+        <div class="backend-pill" id="backend-pill">mock</div>
+      </header>
+
+      <section id="messages" class="messages" aria-live="polite">
+        <div class="empty-state" id="empty-state">
+          <div class="empty-icon">⌘</div>
+          <h3>规划 · 调用工具 · 校验证据</h3>
+          <p>输入一个多步骤任务，Agent 会调用工具并只依据工具结果回答。<br />没有证据时会明确拒答，而不是编造。</p>
+          <div class="chips">
+            <button class="chip" data-prompt="检索项目说明">检索项目说明</button>
+            <button class="chip" data-prompt="共享状态的作用是什么？">共享状态的作用</button>
+            <button class="chip" data-prompt="解析 project_notes.md 的段落">解析文档</button>
+            <button class="chip" data-prompt="统计 metrics 数据集的 count">统计数据集</button>
+            <button class="chip" data-prompt="请计算 (13-5)/5*100">数值计算</button>
+          </div>
+        </div>
+      </section>
+
+      <form id="composer" class="composer">
+        <textarea id="query" rows="1" placeholder="描述你的任务，Enter 发送，Shift+Enter 换行…" maxlength="4000"></textarea>
+        <button type="submit" id="send-btn" class="primary-btn send">发送</button>
+      </form>
+    </main>
+
+    <aside class="inspector">
+      <div class="inspector-head">
+        <h3>运行详情</h3>
+        <span id="run-status" class="badge badge-idle">待运行</span>
+      </div>
+      <div class="inspector-tabs" id="inspector-tabs">
+        <button class="inspector-tab active" data-tab="overview" type="button">概览</button>
+        <button class="inspector-tab" data-tab="evidence" type="button">证据</button>
+        <button class="inspector-tab" data-tab="tools" type="button">工具链路</button>
+      </div>
+
+      <div class="inspector-body" id="inspector-body">
+        <div class="empty-detail">
+          <p>运行后这里会展示计划、工具轨迹、证据与句子支撑率。</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
