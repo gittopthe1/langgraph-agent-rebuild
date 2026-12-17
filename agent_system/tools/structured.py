@@ -35,9 +35,16 @@ class StructuredQueryTool(Tool):
         "与 count/mean/max/min/sum 聚合。当问题涉及具体数值、排名、汇总时使用。"
     )
     args_schema = StructuredQueryArgs
+    failures_are_deterministic = True
 
     def __init__(self, data_dir: str | Path) -> None:
         self.root = Path(data_dir)
+
+    def catalog(self) -> list[str]:
+        return sorted(path.stem for path in self.root.glob("*.json"))
+
+    def catalog_fields(self) -> dict[str, str]:
+        return {"dataset": "数据集"}
 
     @staticmethod
     def _sort_key(value: Any) -> tuple[int, Any]:

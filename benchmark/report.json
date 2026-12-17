@@ -1,0 +1,666 @@
+{
+  "summary": {
+    "total_tasks": 24,
+    "success": 24,
+    "success_rate": 1.0,
+    "status_accuracy": 1.0,
+    "answer_accuracy": 1.0,
+    "tool_selection_exact": 24,
+    "tool_selection_accuracy": 1.0,
+    "avg_tool_calls": 1.38,
+    "avg_tool_latency_ms": 2.03,
+    "grounded_answer_rate": 1.0,
+    "avg_grounding_score": 1.0,
+    "grounding_failures": 0,
+    "numeric_hallucinations": 0,
+    "error_tasks": 5,
+    "error_handled": 5,
+    "error_handling_rate": 1.0,
+    "false_answer_count": 0,
+    "avg_run_ms": 10.64,
+    "avg_llm_calls": 1.83,
+    "avg_tokens": 0.0,
+    "backend": "mock",
+    "model": ""
+  },
+  "details": [
+    {
+      "id": "T01",
+      "query": "检索项目说明",
+      "actual_tools": [
+        "knowledge_search"
+      ],
+      "expect_tools": [
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "# 项目说明；本项目是基于 LangGraph 的多工具协同智能 Agent，面向多步骤信息处理任务。。\n证据来源：project_notes.md:0-6、project_notes.md:8-52",
+      "evidence_count": 2,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 16.24,
+      "llm_calls": 2
+    },
+    {
+      "id": "T02",
+      "query": "这个 Agent 的任务闭环是什么？",
+      "actual_tools": [
+        "knowledge_search"
+      ],
+      "expect_tools": [
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "## 任务闭环；本项目是基于 LangGraph 的多工具协同智能 Agent，面向多步骤信息处理任务。；系统将自然语言目标拆解为可执行步骤，结合工具调用、知识检索、状态维护与结果校验，形成规划—执行—观察—修正的任务闭环。。\n证据来源：project_notes.md:54-61、project_notes.md:8-52、project_notes.md:63-122",
+      "evidence_count": 3,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 7.63,
+      "llm_calls": 2
+    },
+    {
+      "id": "T03",
+      "query": "共享状态的作用是什么？",
+      "actual_tools": [
+        "knowledge_search"
+      ],
+      "expect_tools": [
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "## 共享状态；共享状态记录任务目标、当前步骤和中间结果，使执行过程可追踪，并支持用户补充条件后基于已有进度继续。。\n证据来源：project_notes.md:124-131、project_notes.md:133-182",
+      "evidence_count": 2,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 6.31,
+      "llm_calls": 2
+    },
+    {
+      "id": "T04",
+      "query": "系统如何处理异常？",
+      "actual_tools": [
+        "knowledge_search"
+      ],
+      "expect_tools": [
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "## 异常处理；本项目是基于 LangGraph 的多工具协同智能 Agent，面向多步骤信息处理任务。；针对工具超时、参数缺失、空结果和格式错误，系统设置异常捕获、重试与兜底分支；校验工具返回值，必要时重新规划或减少无效结果进入最终回答。。\n证据来源：project_notes.md:184-191、project_notes.md:8-52、project_notes.md:193-260",
+      "evidence_count": 3,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 6.82,
+      "llm_calls": 2
+    },
+    {
+      "id": "T05",
+      "query": "检索系统处理异常的方式",
+      "actual_tools": [
+        "knowledge_search"
+      ],
+      "expect_tools": [
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "## 异常处理；本项目是基于 LangGraph 的多工具协同智能 Agent，面向多步骤信息处理任务。。\n证据来源：project_notes.md:184-191、project_notes.md:8-52",
+      "evidence_count": 2,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 7.26,
+      "llm_calls": 2
+    },
+    {
+      "id": "T06",
+      "query": "检索并解析 project_notes.md 的段落",
+      "actual_tools": [
+        "knowledge_search",
+        "document_parse"
+      ],
+      "expect_tools": [
+        "document_parse",
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "- max_retries: 2\n- max_tool_rounds: 4\n- timeout_seconds: 30\n- history_window: 6；文档《project_notes.md》解析出 10 项内容：# 项目说明；本项目是基于 LangGraph 的多工具协同智能 Agent，面向多步骤信息处理任务。；## 任务闭环；系统将自然语言目标拆解为可执行步骤，结合工具调用、知识检索",
+      "evidence_count": 2,
+      "steps": 2,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 14.13,
+      "llm_calls": 2
+    },
+    {
+      "id": "T07",
+      "query": "查看配置表的表格数据",
+      "actual_tools": [
+        "knowledge_search",
+        "document_parse"
+      ],
+      "expect_tools": [
+        "document_parse",
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "# 运行配置；## 工具配置；## 服务配置；文档《config.md》解析出 0 项内容：。\n证据来源：config.md:0-6、config.md:8-15、config.md:98-105",
+      "evidence_count": 4,
+      "steps": 2,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 21.71,
+      "llm_calls": 2
+    },
+    {
+      "id": "T08",
+      "query": "提取 config.md 的键值对配置参数",
+      "actual_tools": [
+        "document_parse"
+      ],
+      "expect_tools": [
+        "document_parse"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "文档《config.md》解析出 7 项内容：{\"key\": \"max_retries\", \"value\": \"2\"}；{\"key\": \"max_tool_rounds\", \"value\": \"4\"}；{\"key\": \"timeout_seconds\", \"value\": \"30\"}；{\"key\": \"history_window\", \"value\": \"6\"}；{\"key\": \"host\", \"",
+      "evidence_count": 1,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 9.99,
+      "llm_calls": 2
+    },
+    {
+      "id": "T09",
+      "query": "查询项目 alpha 的指标数据",
+      "actual_tools": [
+        "knowledge_search",
+        "structured_query"
+      ],
+      "expect_tools": [
+        "structured_query",
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "# 项目说明；本项目是基于 LangGraph 的多工具协同智能 Agent，面向多步骤信息处理任务。；查询到 2 条记录：[{\"project\": \"alpha\", \"metric\": \"f1\", \"value\": 0.62, \"split\": \"dev\"}, {\"project\": \"alpha\", \"metric\": \"f1\", \"value\": 0.58, \"split\": \"test\"}",
+      "evidence_count": 3,
+      "steps": 2,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 8.96,
+      "llm_calls": 2
+    },
+    {
+      "id": "T10",
+      "query": "指标表的 count 汇总统计",
+      "actual_tools": [
+        "knowledge_search",
+        "structured_query"
+      ],
+      "expect_tools": [
+        "structured_query",
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "- max_retries: 2\n- max_tool_rounds: 4\n- timeout_seconds: 30\n- history_window: 6；查询到 6 条记录：[]。\n证据来源：config.md:17-96",
+      "evidence_count": 2,
+      "steps": 2,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 8.16,
+      "llm_calls": 2
+    },
+    {
+      "id": "T11",
+      "query": "查询项目 beta 的指标数据",
+      "actual_tools": [
+        "knowledge_search",
+        "structured_query"
+      ],
+      "expect_tools": [
+        "structured_query",
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "# 项目说明；查询到 2 条记录：[{\"project\": \"beta\", \"metric\": \"f1\", \"value\": 0.71, \"split\": \"dev\"}, {\"project\": \"beta\", \"metric\": \"f1\", \"value\": 0.69, \"split\": \"test\"}]。\n证据来源：project_notes.md:0-6",
+      "evidence_count": 2,
+      "steps": 2,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 12.62,
+      "llm_calls": 2
+    },
+    {
+      "id": "T12",
+      "query": "请检索证据并计算百分比 (13-5)/5*100",
+      "actual_tools": [
+        "knowledge_search",
+        "calculator"
+      ],
+      "expect_tools": [
+        "calculator",
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "## 证据约束回答；计算结果：(13-5)/5*100 = 160.0。\n证据来源：project_notes.md:262-271",
+      "evidence_count": 2,
+      "steps": 2,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 7.09,
+      "llm_calls": 2
+    },
+    {
+      "id": "T13",
+      "query": "请检索证据并计算差值 0.71-0.58",
+      "actual_tools": [
+        "knowledge_search",
+        "calculator"
+      ],
+      "expect_tools": [
+        "calculator",
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "## 证据约束回答；- host: 0.0.0.0\n- port: 8000\n- database: data/agent.db；计算结果：0.71-0.58 = 0.13。\n证据来源：project_notes.md:262-271、config.md:107-161",
+      "evidence_count": 3,
+      "steps": 2,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 7.25,
+      "llm_calls": 2
+    },
+    {
+      "id": "T14",
+      "query": "请检索证据并计算百分比 (5-3)/5*100",
+      "actual_tools": [
+        "knowledge_search",
+        "calculator"
+      ],
+      "expect_tools": [
+        "calculator",
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "## 证据约束回答；计算结果：(5-3)/5*100 = 40.0。\n证据来源：project_notes.md:262-271",
+      "evidence_count": 2,
+      "steps": 2,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 8.97,
+      "llm_calls": 2
+    },
+    {
+      "id": "T15",
+      "query": "解析一个不存在的文档 missing.md 的段落",
+      "actual_tools": [
+        "document_parse"
+      ],
+      "expect_tools": [
+        "document_parse"
+      ],
+      "status": "aborted",
+      "expect_status": "aborted",
+      "answer": "任务终止：document_parse 失败 (file_not_found): {'error': '文档不存在: missing.md', 'available': '当前可用的文档：config.md、project_notes.md'}。请确认输入后重试。",
+      "evidence_count": 0,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": true,
+      "run_ms": 15.77,
+      "llm_calls": 2
+    },
+    {
+      "id": "T16",
+      "query": "查询不存在的数据集 nonexistent 的指标数据",
+      "actual_tools": [
+        "structured_query"
+      ],
+      "expect_tools": [
+        "structured_query"
+      ],
+      "status": "aborted",
+      "expect_status": "aborted",
+      "answer": "任务终止：structured_query 失败 (dataset_not_found): {'error': '数据集不存在: nonexistent', 'available': '当前可用的数据集：metrics'}。请确认输入后重试。",
+      "evidence_count": 0,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": true,
+      "run_ms": 11.09,
+      "llm_calls": 2
+    },
+    {
+      "id": "T17",
+      "query": "解析一个不存在的文件 unknown.md 的段落",
+      "actual_tools": [
+        "document_parse"
+      ],
+      "expect_tools": [
+        "document_parse"
+      ],
+      "status": "aborted",
+      "expect_status": "aborted",
+      "answer": "任务终止：document_parse 失败 (file_not_found): {'error': '文档不存在: unknown.md', 'available': '当前可用的文档：config.md、project_notes.md'}。请确认输入后重试。",
+      "evidence_count": 0,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": true,
+      "run_ms": 23.91,
+      "llm_calls": 2
+    },
+    {
+      "id": "T18",
+      "query": "请计算 1/0",
+      "actual_tools": [
+        "calculator"
+      ],
+      "expect_tools": [
+        "calculator"
+      ],
+      "status": "uncertain",
+      "expect_status": "uncertain",
+      "answer": "当前信息不足，无法给出有依据的回答。请补充条件或换一种问法。",
+      "evidence_count": 0,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": true,
+      "run_ms": 6.47,
+      "llm_calls": 1
+    },
+    {
+      "id": "T19",
+      "query": "查询天气情况",
+      "actual_tools": [
+        "knowledge_search"
+      ],
+      "expect_tools": [
+        "knowledge_search"
+      ],
+      "status": "uncertain",
+      "expect_status": "uncertain",
+      "answer": "当前信息不足，无法给出有依据的回答。请补充条件或换一种问法。",
+      "evidence_count": 0,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 6.0,
+      "llm_calls": 1
+    },
+    {
+      "id": "T20",
+      "query": "什么是证据约束回答？请检索说明",
+      "actual_tools": [
+        "knowledge_search"
+      ],
+      "expect_tools": [
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "## 证据约束回答。\n证据来源：project_notes.md:262-271",
+      "evidence_count": 1,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 6.47,
+      "llm_calls": 2
+    },
+    {
+      "id": "T21",
+      "query": "你好",
+      "actual_tools": [],
+      "expect_tools": [],
+      "status": "clarification_needed",
+      "expect_status": "clarification_needed",
+      "answer": "请说明你想完成的具体任务，例如检索资料、解析文档、查询指标或做数值计算。",
+      "evidence_count": 0,
+      "steps": 0,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 2.1,
+      "llm_calls": 0
+    },
+    {
+      "id": "T22",
+      "query": "今天天气怎么样",
+      "actual_tools": [
+        "knowledge_search"
+      ],
+      "expect_tools": [
+        "knowledge_search"
+      ],
+      "status": "uncertain",
+      "expect_status": "uncertain",
+      "answer": "当前信息不足，无法给出有依据的回答。请补充条件或换一种问法。",
+      "evidence_count": 0,
+      "steps": 1,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 7.23,
+      "llm_calls": 1
+    },
+    {
+      "id": "T23",
+      "query": "解析 project_note.md 的段落",
+      "actual_tools": [
+        "document_parse"
+      ],
+      "expect_tools": [
+        "document_parse"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "文档《project_notes.md》解析出 10 项内容：# 项目说明；本项目是基于 LangGraph 的多工具协同智能 Agent，面向多步骤信息处理任务。；## 任务闭环；系统将自然语言目标拆解为可执行步骤，结合工具调用、知识检索、状态维护与结果校验，形成规划—执行—观察—修正的任务闭环。；## 共享状态……。",
+      "evidence_count": 1,
+      "steps": 2,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": true,
+      "run_ms": 24.97,
+      "llm_calls": 3
+    },
+    {
+      "id": "T24",
+      "query": "按指标值从高到低排序，取前 2 条记录",
+      "actual_tools": [
+        "knowledge_search",
+        "structured_query"
+      ],
+      "expect_tools": [
+        "structured_query",
+        "knowledge_search"
+      ],
+      "status": "answered",
+      "expect_status": "answered",
+      "answer": "查询到 2 条记录：[{\"project\": \"beta\", \"metric\": \"f1\", \"value\": 0.71, \"split\": \"dev\"}, {\"project\": \"beta\", \"metric\": \"f1\", \"value\": 0.69, \"split\": \"test\"}]。",
+      "evidence_count": 1,
+      "steps": 2,
+      "status_ok": true,
+      "answer_ok": true,
+      "grounded_ok": true,
+      "grounding_score": 1.0,
+      "grounding_ok": true,
+      "numeric_hallucination": false,
+      "completed": true,
+      "tool_exact": true,
+      "had_error": false,
+      "run_ms": 8.23,
+      "llm_calls": 2
+    }
+  ]
+}

@@ -586,3 +586,34 @@ body.evidence-page { height: auto; min-height: 100vh; overflow: auto; }
   .evidence-topbar { padding: 12px 14px; }
   .evidence-heading { display: none; }
 }
+
+/* —— 流式进度、历史删除、性能面板 —— */
+.progress-steps {
+  display: flex; flex-direction: column; gap: 4px; margin-top: 8px;
+  font-size: 11px; color: var(--muted);
+}
+.progress-step { display: flex; align-items: center; gap: 7px; }
+.progress-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex: none; }
+.progress-step.done .progress-dot { background: var(--ok); }
+.progress-step.running { color: var(--text); }
+.progress-step.running .progress-dot { background: var(--accent); animation: blink 1.2s infinite ease-in-out; }
+
+.history-row { display: flex; align-items: stretch; gap: 4px; }
+.history-row .history-item { flex: 1; min-width: 0; }
+.history-del {
+  flex: none; width: 24px; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 14px; line-height: 1;
+  opacity: 0; transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.history-row:hover .history-del, .history-del:focus-visible { opacity: 1; }
+.history-del:hover { color: var(--danger); background: rgba(255, 107, 122, 0.1); }
+.history-del:disabled { opacity: 0.4; cursor: progress; }
+
+.timing-list { display: flex; flex-direction: column; gap: 6px; }
+.timing-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+.timing-name { flex: none; width: 68px; color: var(--muted); }
+.timing-bar { flex: 1; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.timing-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--teal)); }
+.timing-ms { flex: none; width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+.timing-row.wide .timing-name { width: 52px; }
+.timing-extra { flex: 1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

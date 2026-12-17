@@ -57,6 +57,7 @@ class CalculatorTool(Tool):
     name = "calculator"
     description = "计算算术表达式并返回数值结果。用于百分比、差值、均值等计算，不执行代码或访问外部资源。"
     args_schema = CalculatorArgs
+    failures_are_deterministic = True
 
     def run(self, expression: str) -> dict[str, Any]:
         if len(expression) > 200:

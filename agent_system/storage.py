@@ -114,6 +114,13 @@ class ExecutionStore:
             "by_status": by_status,
         }
 
+    def delete(self, thread_id: str) -> bool:
+        """删除一条执行记录，返回是否真的删掉了。"""
+        with self._lock:
+            cursor = self.conn.execute("DELETE FROM executions WHERE thread_id = ?", (thread_id,))
+            self.conn.commit()
+        return cursor.rowcount > 0
+
     def ping(self) -> bool:
         """轻量连通性检查：数据库可读即返回 True，异常由调用方处理。"""
         with self._lock:

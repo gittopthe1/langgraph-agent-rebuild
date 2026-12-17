@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
+from ..runtime import record_llm_usage
 from .base import LLMBase, LLMError
 from .transport import post_json
 
@@ -48,11 +50,13 @@ class OpenAICompatLLM(LLMBase):
             except ValueError:
                 pass
 
+        started = time.perf_counter()
         data = post_json(
             f"{self.base_url}/chat/completions",
             headers={"Authorization": f"Bearer {self.api_key}"},
             payload=payload,
         )
+        latency_ms = round((time.perf_counter() - started) * 1000, 2)
         try:
             message = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as exc:
@@ -60,7 +64,17 @@ class OpenAICompatLLM(LLMBase):
         if not isinstance(message, dict):
             raise LLMError("LLM 响应中的 message 不是对象")
 
+        tool_calls = message.get("tool_calls") or None
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        record_llm_usage(
+            backend="openai",
+            model=self.model,
+            latency_ms=latency_ms,
+            prompt_tokens=usage.get("prompt_tokens"),
+            completion_tokens=usage.get("completion_tokens"),
+            tool_calls=len(tool_calls or []),
+        )
         return {
             "content": message.get("content") or "",
-            "tool_calls": message.get("tool_calls") or None,
+            "tool_calls": tool_calls,
         }

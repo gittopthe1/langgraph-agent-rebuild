@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from .graph import AgentGraph
 from .llm import build_llm
 from .paths import resolve_root
-from .state import AgentState
+from .state import AgentState, RunMetrics
 from .storage import ExecutionStore
 from .tools import (
     CalculatorTool,
@@ -53,15 +54,66 @@ class AgentService:
         history: list[dict[str, str]] | None = None,
         approve_tools: list[str] | None = None,
     ) -> AgentState:
+        state, mode = self._prepare(query, thread_id, extra_context, history, approve_tools)
+        if mode == "return":
+            return state
+        result = self.graph.invoke(state) if mode == "invoke" else self.graph.resume(state)
+        result.touch()
+        self.store.save(result)
+        return result
+
+    def run_stream(
+        self,
+        query: str,
+        thread_id: str | None = None,
+        extra_context: str = "",
+        history: list[dict[str, str]] | None = None,
+        approve_tools: list[str] | None = None,
+    ) -> Iterator[dict[str, Any]]:
+        """流式执行：逐节点产出进度事件，最后一个 ``__end__`` 事件带最终状态。
+
+        与 run() 走完全相同的状态准备与落库逻辑，区别只是节点完成时就先返回，
+        让前端在真实模型几十秒的等待里能看到进度。
+        """
+        state, mode = self._prepare(query, thread_id, extra_context, history, approve_tools)
+        if mode == "return":
+            yield {
+                "node": "__end__",
+                "phase": "done",
+                "latency_ms": None,
+                "state": state,
+                "usage": [],
+                "timings": [],
+            }
+            return
+        for event in self.graph.stream(state, resume=(mode == "resume")):
+            if event.get("node") == "__end__":
+                result = event["state"]
+                result.touch()
+                self.store.save(result)
+            yield event
+
+    def _prepare(
+        self,
+        query: str,
+        thread_id: str | None,
+        extra_context: str,
+        history: list[dict[str, str]] | None,
+        approve_tools: list[str] | None,
+    ) -> tuple[AgentState, str]:
+        """准备好待执行的状态，并决定走哪条路径。
+
+        返回 (state, mode)：invoke 新任务 / resume 审批后继续 / return 无需执行。
+        """
         window = max(0, self.graph.history_window)
         if thread_id:
             state = self.store.load(thread_id)
             if state is not None and state.answer_status == "approval_required":
                 # 有待确认的高风险调用：审批请求走恢复路径，不重新规划
                 if approve_tools is not None:
-                    return self._resume_with_approval(state, approve_tools)
+                    return self._apply_approval(state, approve_tools)
                 if query == state.query:
-                    return state
+                    return state, "return"
             if state is None:
                 state = AgentState(thread_id=thread_id, query=query)
                 state.history = self._tail(history or [], window)
@@ -79,13 +131,9 @@ class AgentService:
         else:
             state = AgentState(query=query, extra_context=extra_context)
             state.history = self._tail(history or [], window)
+        return state, "invoke"
 
-        result = self.graph.invoke(state)
-        result.touch()
-        self.store.save(result)
-        return result
-
-    def _resume_with_approval(self, state: AgentState, approve_tools: list[str]) -> AgentState:
+    def _apply_approval(self, state: AgentState, approve_tools: list[str]) -> tuple[AgentState, str]:
         """处理人工确认：批准则从 tool 节点继续，拒绝则终止当前任务。"""
         required = {call["name"] for call in state.pending_approval}
         approved = required & set(approve_tools)
@@ -98,7 +146,7 @@ class AgentService:
             state.approval_required = False
             state.touch()
             self.store.save(state)
-            return state
+            return state, "return"
 
         state.approved_tools = sorted(set(state.approved_tools) | approved)
         state.answer = ""
@@ -109,11 +157,11 @@ class AgentService:
         state.route = "tool"
         state.next_node = "tool"
         state.touch()
+        return state, "resume"
 
-        result = self.graph.resume(state)
-        result.touch()
-        self.store.save(result)
-        return result
+    def delete(self, thread_id: str) -> bool:
+        """删除一条执行记录（含其多轮历史）；不存在时返回 False。"""
+        return self.store.delete(thread_id)
 
     def _tail(self, items: list[dict[str, str]], window: int) -> list[dict[str, str]]:
         """保留最近 window 条消息，并受字符预算约束（从最新往前累计）。"""
@@ -163,6 +211,7 @@ class AgentService:
         state.approval_required = False
         state.pending_approval = []
         state.approved_tools = []
+        state.metrics = RunMetrics()
         state.touch()
 
     @staticmethod
@@ -397,4 +446,20 @@ class AgentService:
                 {"tool": call.get("name"), "arguments": call.get("arguments", {})}
                 for call in state.pending_approval
             ],
+            "metrics": self._metrics(state),
+        }
+
+    @staticmethod
+    def _metrics(state: AgentState) -> dict[str, Any]:
+        """节点耗时与 LLM 用量的汇总，供前端"性能"面板与评测使用。"""
+        metrics = state.metrics
+        usage = list(metrics.llm_usage)
+        return {
+            "total_ms": metrics.total_ms,
+            "llm_calls": len(usage),
+            "llm_ms": round(sum(float(item.get("latency_ms") or 0) for item in usage), 2),
+            "prompt_tokens": sum(int(item.get("prompt_tokens") or 0) for item in usage),
+            "completion_tokens": sum(int(item.get("completion_tokens") or 0) for item in usage),
+            "node_timings": list(metrics.node_timings),
+            "llm_usage": usage,
         }

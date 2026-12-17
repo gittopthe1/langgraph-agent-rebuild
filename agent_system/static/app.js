@@ -31,6 +31,17 @@
   let busy = false;
   let currentRunData = null;
   let activeTab = "overview";
+  let progressSteps = [];
+  let progressTimer = null;
+
+  const NODE_LABELS = {
+    plan: "规划",
+    tool: "执行工具",
+    reflect: "修正重试",
+    finalize: "汇总回答",
+    abort: "终止",
+    clarify: "追问",
+  };
 
   function newThreadId() {
     if (window.crypto && crypto.randomUUID) {
@@ -96,6 +107,12 @@
       approval_required: "等待确认",
       skipped: "跳过",
     }[status] || status || "";
+  }
+
+  function formatMs(value) {
+    const ms = Number(value || 0);
+    if (!ms) return "0 ms";
+    return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms.toFixed(1)} ms`;
   }
 
   function prettyJson(value) {
@@ -184,17 +201,111 @@
       <div class="avatar">AI</div>
       <div class="bubble-wrap">
         <div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div>
-        <div class="meta-row"><span class="meta">规划与执行中</span></div>
+        <div class="meta-row"><span class="meta" id="typing-elapsed">规划与执行中</span></div>
+        <div class="progress-steps" id="progress-steps"></div>
       </div>
     `;
     messagesEl.appendChild(row);
+    progressSteps = [];
+    const startedAt = Date.now();
+    progressTimer = setInterval(() => {
+      const el = $("#typing-elapsed");
+      if (el) el.textContent = `规划与执行中 · ${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
+    }, 200);
     scrollToBottom();
     return row;
   }
 
   function removeTyping() {
+    if (progressTimer) {
+      clearInterval(progressTimer);
+      progressTimer = null;
+    }
     const row = $("#typing-row");
     if (row) row.remove();
+  }
+
+  function stepText(event) {
+    const label = NODE_LABELS[event.node] || event.node;
+    if (event.phase === "start") return `${label}…`;
+    const ms = event.latency_ms != null ? ` ${Number(event.latency_ms).toFixed(0)}ms` : "";
+    if (event.node === "tool" && Array.isArray(event.tools)) {
+      const names = event.tools.map((tool) => `${tool.tool}${tool.status === "error" ? "✗" : "✓"}`).join("、");
+      return `${label}：${names || "无"}${ms}`;
+    }
+    if (event.node === "plan" && Array.isArray(event.plan) && event.plan.length) {
+      return `${label}：${event.plan.join(" → ")}${ms}`;
+    }
+    return `${label} ✓${ms}`;
+  }
+
+  function renderProgress(event) {
+    const container = $("#progress-steps");
+    if (!container) return;
+    const index = progressSteps.findIndex((step) => step.key === `${event.node}:${event.phase}`);
+    const step = {
+      key: `${event.node}:${event.phase}`,
+      node: event.node,
+      phase: event.phase,
+      text: stepText(event),
+    };
+    if (index >= 0) progressSteps[index] = step;
+    else progressSteps.push(step);
+    container.innerHTML = progressSteps.map((item) => `
+      <div class="progress-step ${item.phase === "start" ? "running" : "done"}">
+        <span class="progress-dot"></span><span>${escapeHtml(item.text)}</span>
+      </div>`).join("");
+    scrollToBottom();
+  }
+
+  async function streamRun(body) {
+    const response = await fetch("/run/stream", {
+      method: "POST",
+      headers: apiHeaders(),
+      body: JSON.stringify(body),
+    });
+    if (response.status === 401) {
+      throw new Error("API Key 无效：请在左侧连接设置中填写正确的 X-API-Key。");
+    }
+    if (!response.ok || !response.body) {
+      let detail = `HTTP ${response.status}`;
+      try {
+        const payload = await response.json();
+        if (payload.detail) detail = typeof payload.detail === "string" ? payload.detail : JSON.stringify(payload.detail);
+      } catch (_) { /* ignore */ }
+      // 请求在执行前就被拒绝（404/405/415 等）：可以安全退回同步接口重试一次。
+      // 其它失败发生在执行过程中，重试会造成任务重复执行，直接报错。
+      const error = new Error(detail);
+      error.streamUnavailable = response.status === 404 || response.status === 405 || response.status === 415;
+      throw error;
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let result = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index;
+      while ((index = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, index).trim();
+        buffer = buffer.slice(index + 1);
+        if (!line) continue;
+        let event;
+        try {
+          event = JSON.parse(line);
+        } catch (_) {
+          continue;
+        }
+        if (event.node === "__ping__") continue;
+        if (event.node === "__error__") throw new Error(event.detail || "任务执行失败");
+        if (event.node === "__end__") result = event.result;
+        else renderProgress(event);
+      }
+    }
+    if (!result) throw new Error("连接中断，未收到完整结果");
+    return result;
   }
 
   function scrollToBottom() {
@@ -336,6 +447,49 @@
                   <div class="em">${escapeHtml(citationLine(item))} · 点击查看原文高亮</div>
                 </a>`).join("")}
             </div>` : '<div class="empty-hint">本轮没有可用证据。<br />拒答或澄清时不会产生证据。</div>'}
+        </div>`;
+      return;
+    }
+
+    if (activeTab === "perf") {
+      const metrics = data.metrics || {};
+      const timings = metrics.node_timings || [];
+      const usage = metrics.llm_usage || [];
+      const maxMs = Math.max(1, ...timings.map((item) => Number(item.latency_ms || 0)));
+      const slowest = timings.reduce((best, item) => (
+        Number(item.latency_ms || 0) > Number(best.latency_ms || 0) ? item : best
+      ), {});
+      inspectorBody.innerHTML = `
+        <div class="panel-block">
+          <h4>耗时</h4>
+          <div class="kv"><span>总耗时</span><span>${formatMs(metrics.total_ms)}</span></div>
+          <div class="kv"><span>LLM 调用</span><span>${metrics.llm_calls ?? 0} 次 · ${formatMs(metrics.llm_ms)}</span></div>
+          <div class="kv"><span>最慢节点</span><span>${escapeHtml(NODE_LABELS[slowest.node] || slowest.node || "–")}</span></div>
+          <div class="kv"><span>Token</span><span>${metrics.prompt_tokens ?? 0} 输入 / ${metrics.completion_tokens ?? 0} 输出</span></div>
+        </div>
+        <div class="panel-block">
+          <h4>节点耗时（${timings.length}）</h4>
+          ${timings.length ? `
+            <div class="timing-list">
+              ${timings.map((item) => `
+                <div class="timing-row">
+                  <span class="timing-name">${escapeHtml(NODE_LABELS[item.node] || item.node)}</span>
+                  <span class="timing-bar"><i style="width:${Math.max(2, (Number(item.latency_ms || 0) / maxMs) * 100)}%"></i></span>
+                  <span class="timing-ms">${formatMs(item.latency_ms)}</span>
+                </div>`).join("")}
+            </div>` : '<div class="empty-hint">这条记录没有运行时度量（保存在加入度量之前）。</div>'}
+        </div>
+        <div class="panel-block">
+          <h4>LLM 调用明细（${usage.length}）</h4>
+          ${usage.length ? `
+            <div class="timing-list">
+              ${usage.map((item) => `
+                <div class="timing-row wide">
+                  <span class="timing-name">${escapeHtml(NODE_LABELS[item.node] || item.node || "–")}</span>
+                  <span class="timing-extra">${escapeHtml(item.backend || "")}${item.model ? ` · ${escapeHtml(item.model)}` : ""}${item.prompt_tokens != null ? ` · ${item.prompt_tokens}+${item.completion_tokens ?? 0} tok` : ""}</span>
+                  <span class="timing-ms">${item.latency_ms != null ? formatMs(item.latency_ms) : "–"}</span>
+                </div>`).join("")}
+            </div>` : '<div class="empty-hint">本轮没有 LLM 调用记录。</div>'}
         </div>`;
       return;
     }
@@ -505,7 +659,14 @@
     try {
       const body = { query, thread_id: threadId };
       if (isApproval) body.approve_tools = approveTools;
-      const data = await api("/run", { method: "POST", body: JSON.stringify(body) });
+      let data;
+      try {
+        data = await streamRun(body);
+      } catch (error) {
+        if (!error.streamUnavailable) throw error;
+        // 旧版本服务端没有流式接口：退回同步 /run，保证仍能拿到结果
+        data = await api("/run", { method: "POST", body: JSON.stringify(body) });
+      }
       removeTyping();
       addAssistantMessage(data);
       renderInspector(data);
@@ -544,20 +705,41 @@
         return;
       }
       historyList.innerHTML = rows.map((row) => `
-        <button class="history-item" data-thread="${escapeHtml(row.thread_id)}" title="${escapeHtml(row.query)}">
-          <span class="hq">${escapeHtml(row.query)}</span>
-          <span class="hm">
-            <span class="history-dot ${escapeHtml(row.status || "")}"></span>
-            ${escapeHtml(STATUS_LABELS[row.status] || row.status || "unknown")}
-            · ${escapeHtml(relativeTime(row.updated_at))}
-          </span>
-        </button>
+        <div class="history-row" data-thread="${escapeHtml(row.thread_id)}">
+          <button class="history-item" data-open="${escapeHtml(row.thread_id)}" title="${escapeHtml(row.query)}">
+            <span class="hq">${escapeHtml(row.query)}</span>
+            <span class="hm">
+              <span class="history-dot ${escapeHtml(row.status || "")}"></span>
+              ${escapeHtml(STATUS_LABELS[row.status] || row.status || "unknown")}
+              · ${escapeHtml(relativeTime(row.updated_at))}
+            </span>
+          </button>
+          <button class="history-del" data-delete="${escapeHtml(row.thread_id)}" type="button"
+                  title="删除这条记录" aria-label="删除这条记录">×</button>
+        </div>
       `).join("");
-      historyList.querySelectorAll(".history-item").forEach((button) => {
-        button.addEventListener("click", () => loadExecution(button.dataset.thread));
+      historyList.querySelectorAll("[data-open]").forEach((button) => {
+        button.addEventListener("click", () => loadExecution(button.dataset.open));
+      });
+      historyList.querySelectorAll("[data-delete]").forEach((button) => {
+        button.addEventListener("click", () => deleteExecution(button.dataset.delete, button));
       });
     } catch (error) {
       historyList.innerHTML = `<p class="muted small">${escapeHtml(error.message)}</p>`;
+    }
+  }
+
+  async function deleteExecution(id, button) {
+    if (busy) return;
+    if (!window.confirm("删除这条运行记录？该对话的全部轮次都会一起删除，且无法恢复。")) return;
+    button.disabled = true;
+    try {
+      await api(`/executions/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (id === threadId) resetChat();
+      await refreshSidebar();
+    } catch (error) {
+      button.disabled = false;
+      showToast(error.message || String(error));
     }
   }
 

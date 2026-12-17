@@ -52,6 +52,7 @@ class KnowledgeSearchTool(Tool):
         "当问题与知识库无关时返回空结果，调用方应据此拒答。"
     )
     args_schema = KnowledgeSearchArgs
+    failures_are_deterministic = True
 
     def __init__(
         self,

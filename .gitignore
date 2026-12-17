@@ -4,6 +4,7 @@ __pycache__/
 *.db-journal
 *.db-wal
 *.db-shm
+.tmp-verify*
 .pytest_cache/
 .ruff_cache/
 .venv/
@@ -15,7 +16,6 @@ dist/
 htmlcov/
 docs/
 *.pdf
-benchmark/report.json
 .env
 .env.*
 !.env.example

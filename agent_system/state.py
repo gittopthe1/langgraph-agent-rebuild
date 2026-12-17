@@ -19,10 +19,24 @@ class ToolCallRecord(BaseModel):
     status: Literal["success", "error"] = "success"
     error_type: str | None = None
     retryable: bool = True
+    # 同样的参数再调一次是否必然还是失败（区别于 retryable：换个参数可能成功）
+    deterministic: bool = False
     latency_ms: float = 0.0
     # 第几轮工具执行（reflect 重规划后进入下一轮），用于前端还原调用链路
     round: int = 0
     timestamp: float = Field(default_factory=time.time)
+
+
+class RunMetrics(BaseModel):
+    """一次图调用的运行时度量：时间花在哪个节点、LLM 调用了几次。"""
+
+    node_timings: list[dict[str, Any]] = Field(default_factory=list)
+    llm_usage: list[dict[str, Any]] = Field(default_factory=list)
+    total_ms: float = 0.0
+
+    @property
+    def llm_calls(self) -> int:
+        return len(self.llm_usage)
 
 
 class AgentState(BaseModel):
@@ -79,6 +93,8 @@ class AgentState(BaseModel):
     # 元信息
     created_at: float = Field(default_factory=time.time)
     updated_at: float = Field(default_factory=time.time)
+    # 运行时度量（节点耗时、LLM 调用明细）；旧记录反序列化时自动为空
+    metrics: RunMetrics = Field(default_factory=RunMetrics)
 
     model_config = {"arbitrary_types_allowed": True}
 

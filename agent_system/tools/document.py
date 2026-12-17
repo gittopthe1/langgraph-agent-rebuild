@@ -27,9 +27,18 @@ class DocumentParseTool(Tool):
         "mode 可选 paragraphs（分段）、kv（键值对）、table（Markdown 表格）。"
     )
     args_schema = DocumentParseArgs
+    failures_are_deterministic = True
 
     def __init__(self, knowledge_dir: str | Path) -> None:
         self.root = Path(knowledge_dir)
+
+    def catalog(self) -> list[str]:
+        return sorted(
+            path.relative_to(self.root).as_posix() for path in self.root.rglob("*.md")
+        )
+
+    def catalog_fields(self) -> dict[str, str]:
+        return {"file_name": "文档"}
 
     def run(self, file_name: str, mode: str = "paragraphs") -> dict[str, Any]:
         # 允许子目录，但 resolve 后必须仍位于知识库根目录内，防止路径穿越

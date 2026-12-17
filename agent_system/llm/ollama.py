@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from typing import Any
 
+from ..runtime import record_llm_usage
 from .base import LLMBase, LLMError
 from .transport import post_json
 
@@ -51,7 +53,9 @@ class OllamaLLM(LLMBase):
         if options:
             payload["options"] = options
 
+        started = time.perf_counter()
         data = post_json(f"{self.base_url}/api/chat", payload=payload, timeout=120.0)
+        latency_ms = round((time.perf_counter() - started) * 1000, 2)
         message = data.get("message")
         if not isinstance(message, dict):
             raise LLMError("Ollama 响应缺少 message 对象")
@@ -77,4 +81,12 @@ class OllamaLLM(LLMBase):
                 ]
             except (KeyError, TypeError, AttributeError) as exc:
                 raise LLMError("Ollama tool_calls 格式异常") from exc
+        record_llm_usage(
+            backend="ollama",
+            model=self.model,
+            latency_ms=latency_ms,
+            prompt_tokens=data.get("prompt_eval_count"),
+            completion_tokens=data.get("eval_count"),
+            tool_calls=len(tool_calls or []),
+        )
         return {"content": message.get("content") or "", "tool_calls": tool_calls}

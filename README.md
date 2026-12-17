@@ -1,6 +1,6 @@
 # 基于 LangGraph 的多工具协同智能 Agent
 
-面向多步骤信息处理任务的 Agent 工程实现：基于 LangGraph 构建状态化执行流程，通过 Function Calling 路由知识检索、文档解析、结构化查询与数值计算 4 类工具，回答严格依据工具返回的证据，并具备相关性拒答、异常分类恢复、多轮上下文与 thread 级续跑能力。
+面向多步骤信息处理任务的 Agent 工程实现：基于 LangGraph 构建状态化执行流程，通过 Function Calling 路由知识检索、文档解析、结构化查询与数值计算 4 类工具，回答严格依据工具返回的证据；支持可插拔 LLM（Mock / OpenAI 兼容 / Ollama）、流式进度、证据约束与多轮续跑。
 
 ## 一句话定位
 
@@ -30,7 +30,10 @@ docker run -p 8000:8000 langgraph-agent
 # 运行评测（24 个任务）
 python benchmark/evaluate.py
 
-# 运行测试（94 个用例）
+# 用真实模型评测（结果写到 benchmark/report-<backend>.json，不覆盖 report.json）
+python benchmark/evaluate.py --backend ollama
+
+# 运行测试（164 个用例）
 pytest
 ```
 
@@ -38,9 +41,9 @@ pytest
 
 启动服务后打开 `http://localhost:8000/`，可直接在浏览器里运行任务：
 
-- 左侧：按 `thread_id` 的历史运行、运行统计、可选的 API Key；刷新页面或点开历史记录会自动恢复之前的对话（URL 带 `?thread=` 可直接分享/重开）
-- 中间：多轮对话，支持示例任务一键填入、复制回答
-- 右侧：概览 / 证据 / 工具三个页签，展示执行计划、工具轨迹、结构化证据、句子支撑率；工具页签把 `规划 → 工具调用 → 汇总` 还原成调用链路，按轮次标注重试/修正，点击链路节点可定位对应调用的参数与返回内容
+- 左侧：按 `thread_id` 的历史运行、运行统计、可选的 API Key；刷新页面或点开历史记录会自动恢复之前的对话（URL 带 `?thread=` 可直接分享/重开）；历史条右侧的 `×` 可删除该条记录（含多轮历史）
+- 中间：多轮对话，支持示例任务一键填入、复制回答；任务执行时按节点实时显示进度（规划 → 执行工具 → 汇总回答，各带耗时），不用等整轮结束才看到反应
+- 右侧：概览 / 证据 / 工具 / 性能四个页签，展示执行计划、工具轨迹、结构化证据、句子支撑率、节点耗时与 LLM 调用明细；工具页签把 `规划 → 工具调用 → 汇总` 还原成调用链路，按轮次标注重试/修正，点击链路节点可定位对应调用的参数与返回内容
 - 回答下方的证据条可点击：跳转到独立的证据查看器，原文中精确高亮引用的 `[char_start, char_end)` 区间；工具类证据直接展示返回 JSON
 - 高风险工具会弹出确认卡片；批准后从工具节点继续，拒绝则终止
 - 纯静态 HTML/CSS/JS，无前端构建步骤、无外部 CDN
@@ -86,6 +89,8 @@ python -m uvicorn agent_system.api:app --host 127.0.0.1 --port 8000
 
 注意：3B 模型能完成检索、解析、聚合和计算，但工具选择和措辞稳定性不如 7B，偶尔会少调用工具或过度拒答；这属于模型能力差异。切换到真实模型后必须重新评测，不能沿用下面 Mock 后端的 24/24。
 
+真实模型的评测入口是 `python benchmark/evaluate.py --backend ollama`（或 `openai`）。脚本会把结果写到 `benchmark/report-<backend>.json`，**不会覆盖**权威的 `benchmark/report.json`——`tasks.json` 的期望值是按 Mock 规则编写的，真实模型的分数只能作参考，需人工复核。`--output` 可指定输出路径，`--limit N` 只跑前 N 条做冒烟。评测报告里除质量指标外还包含运行时开销：`avg_run_ms`、`avg_llm_calls`、`avg_tokens`。
+
 **没有 API Key 时怎么回答？** 默认后端 `MockLLM` 不调用任何模型：它按关键词和句式规则把任务映射为 Function Calling 格式的 `tool_calls`，再根据工具实际返回结果拼装回答。它只负责"规划动作"和"组织措辞"，事实仍全部来自工具证据，并同样经过句子级支撑校验。因此离线也能完整演示状态机、路由、拒答、错误恢复与 HITL 审批；它不代表真实模型的泛化能力，切换 `AGENT_LLM_BACKEND=openai|ollama` 后走的是同一套图与工具链路。
 
 ## 架构
@@ -113,18 +118,22 @@ python -m uvicorn agent_system.api:app --host 127.0.0.1 --port 8000
 返回 approval_required；调用方批准后从 [tool] 节点恢复，拒绝则终止。
 ```
 
-所有节点读写同一个 `AgentState`（`agent_system/state.py`）：目标、计划、当前步骤、工具轨迹、观察、证据、重试计数、工具轮次、对话历史、最终输出。这是"共享状态"的落点，也是断点续跑的基础。
+所有节点读写同一个 `AgentState`（`agent_system/state.py`）：目标、计划、当前步骤、工具轨迹、观察、证据、重试计数、工具轮次、对话历史、最终输出，以及本次运行的度量（每个节点的耗时、每次 LLM 调用的耗时与 token 数）。这是"共享状态"的落点，也是断点续跑的基础。
+
+节点进度事件、节点耗时与 LLM 用量通过 `agent_system/runtime.py` 的 `ContextVar` 收集，而不是挂在共享的图对象上：同一个图对象会被多个请求线程并发复用，实例属性会互相串台；LLM 适配层需要记录用量，又不能反过来依赖图（会循环依赖）。上下文只在一次调用期间存在，结束后自动还原。
 
 ## 目录结构
 
 ```
 langgraph-agent-rebuild/
 ├── agent_system/
-│   ├── state.py          # 共享状态与工具调用记录
+│   ├── state.py          # 共享状态、工具调用记录与运行时度量
 │   ├── graph.py          # LangGraph 状态机：plan/tool/reflect/finalize/clarify/abort/approval
+│   ├── runtime.py        # 运行时上下文（ContextVar）：节点进度事件、节点耗时、LLM 用量
+│   ├── expressions.py    # 从自然语言抽取算术表达式（规划器与 Mock 共用）
 │   ├── grounding.py      # 句子级证据校验：数值核对 + bigram 支撑度
-│   ├── service.py        # 服务组装层：工具、图、存储、人工审批恢复
-│   ├── api.py            # FastAPI 接口：Web 控制台、/run /executions /documents /evidence /stats /metrics
+│   ├── service.py        # 服务组装层：工具、图、存储、人工审批恢复、流式执行
+│   ├── api.py            # FastAPI 接口：Web 控制台、/run /run/stream /executions /documents /evidence /stats /metrics
 │   ├── static/           # 无构建步骤的前端：控制台 + 证据查看器（index/evidence + css/js）
 │   ├── storage.py        # SQLite 持久化、WAL、schema 版本、保留期清理
 │   ├── tools/            # 4 类工具 + 注册表 + 统一 Schema/异常/超时
@@ -141,9 +150,11 @@ langgraph-agent-rebuild/
 │   └── agent.db          # SQLite 运行记录（运行时生成）
 ├── benchmark/
 │   ├── tasks.json        # 24 个测试任务（含状态/答案/工具三重预期）
-│   ├── evaluate.py       # 评测脚本
-│   └── report.json       # 评测结果
-├── tests/                # 94 个 pytest 用例
+│   ├── evaluate.py       # 评测脚本（--backend 可切换真实模型）
+│   ├── report.json       # 评测结果（Mock 后端，权威基线）
+│   ├── report-ollama.json              # 真实模型旧结果（14/24，加入重规划前，留作对比）
+│   └── report-ollama-after-replan.json # 真实模型评测结果（18/24，仅参考，不覆盖基线）
+├── tests/                # 164 个 pytest 用例
 └── README.md
 ```
 
@@ -166,7 +177,7 @@ langgraph-agent-rebuild/
 
 **"有证据"和"每句话有依据"是两件事。** `finalize` 生成回答后还会经过 `grounding.py` 的句子级校验：拆句、剔除来源行与拒答模板，要求句中的数值必须出现在工具结果里，并用字符 bigram 重合估计其余断言是否被证据支撑。数值幻觉（例如证据是 `1+1=2`，回答却写 `3`）直接降级为不确定；整体支撑率低于 `AGENT_GROUNDING_MIN_COVERAGE`（默认 0.5）同样降级。这样即使真实 LLM 在"证据非空"时夹带私货，也不会把无依据内容直接返回给用户。
 
-**为什么工具异常要分类？** `ToolCallRecord.error_type` 区分 `invalid_arguments`、`file_not_found`、`dataset_not_found`、`division_by_zero`、`timeout` 等，`retryable` 字段显式标注是否允许重试，图不再硬编码错误类型；`reflect` 节点据此决定换工具、改参数、补检索还是终止。每工具最多重试 2 次，且用 `tool_rounds` 限制总轮次，防止死循环。找不到替代文档/数据集时不再用无关检索结果硬凑答案，而是明确终止并说明原因。模型层异常（`LLMError`）会转成可读的 `aborted` 状态，而不是把整个请求打成 500；真实模型 HTTP 调用带指数退避重试，鉴权类 4xx 不重试。
+**为什么工具异常要分类？** `ToolCallRecord.error_type` 区分 `invalid_arguments`、`file_not_found`、`dataset_not_found`、`division_by_zero`、`timeout` 等，`retryable` 字段显式标注是否允许重试，图不再硬编码错误类型；`reflect` 节点据此决定换工具、改参数、补检索还是终止。每工具最多重试 2 次，且用 `tool_rounds` 限制总轮次，防止死循环。找不到替代文档/数据集时不再用无关检索结果硬凑答案，而是明确终止并说明原因。`retryable` 之外另有 `deterministic` 标记（同样的参数再调一次是否必然还是失败）：`reflect` 节点发现修正后的调用只是在重复一次注定失败的调用（同一工具同一参数，或同一个已被判为"不存在"的资源名）时直接终止，不再空转到重试上限；超时这类非确定性失败仍按原逻辑重试。模型层异常（`LLMError`）会转成可读的 `aborted` 状态，而不是把整个请求打成 500；真实模型 HTTP 调用带指数退避重试，鉴权类 4xx 不重试。
 
 **高风险工具怎么做人工确认？** 通过 `AGENT_APPROVAL_TOOLS` 指定工具名（如 `calculator`），`tool` 节点在执行前检查批准集合：未批准时保存完整 `pending_calls` 并返回 `approval_required`，不执行任何操作；调用方在 `/run` 中传入 `approve_tools` 后，服务从 `tool` 节点恢复（而不是重新规划），拒绝则终止并说明未执行。默认审批集合为空，不影响普通任务。当前按批次审批：只要仍有未批准的高风险调用，整批调用都会等待；控制台会一次性提交所有待批准工具名。
 
@@ -209,7 +220,7 @@ langgraph-agent-rebuild/
 
 ## 评测结果（Mock 后端，确定性）
 
-运行 `python benchmark/evaluate.py` 会在本地生成 `benchmark/report.json`：
+运行 `python benchmark/evaluate.py` 的结果见 `benchmark/report.json`：
 
 | 指标 | 数值 | 口径 |
 |---|---|---|
@@ -228,13 +239,40 @@ langgraph-agent-rebuild/
 
 **口径说明（必须保留）**：以上数字来自确定性 Mock LLM 后端，任务与规则由同一作者编写，验证的是状态机、路由、拒答与错误处理机制的正确性，**不是真实大模型的泛化能力**。切换真实模型后必须重新评测；100% 是可复现的机制自测结果，不应作为模型能力指标对外宣称。
 
+### 真实模型参考（qwen2.5:3b，本机 Ollama）
+
+`python benchmark/evaluate.py --backend ollama` 的结果见 `benchmark/report-ollama-after-replan.json`，仅作参考，不覆盖上表：
+
+| 指标 | 数值 |
+|---|---|
+| 任务成功率 | 18/24（75.0%） |
+| 状态判定准确率 | 91.7% |
+| 答案命中率 | 79.2% |
+| 工具选择完全一致 | 75.0% |
+| 证据支撑率 / 数值幻觉 | 100% / 0 |
+| 平均单任务耗时 | ≈3.5 s |
+| 平均 LLM 调用 / token | 1.92 次 / ≈1282 |
+
+连跑两遍逐条结果一致（温度 0.2）。仍未通过的 6 条：
+
+- T06、T10：需要两个工具时只调用了一个
+- T07：把"配置表"当成数据集，选错工具后终止
+- T23：文件名写错（`project_note.md`）后没有改用 `project_notes.md`，直接终止
+- T08、T20：回答内容正确，但没命中按 Mock 规则写的期望正则（T08 没带文件名，T20 答成了来源位置而没有"证据"二字）
+
+**回答仍然没有编造**：证据支撑率 100%、数值幻觉 0、误答 0，模型能力不足时系统降级为"信息不足"而不是给错答案。
+
+`benchmark/report-ollama.json` 是加入"空规划追问 / 重复失败拦截 / 列表句式"之前的旧结果（14/24），留作对比；引用时请用上一份。
+
 ## API
 
-- `POST /run`：提交任务，返回回答、状态、计划、工具轨迹、调用链路、结构化证据、句子支撑率与审批状态；带 `thread_id` 时续跑，带 `approve_tools` 时处理人工确认
+- `POST /run`：提交任务，返回回答、状态、计划、工具轨迹、调用链路、结构化证据、句子支撑率、运行时度量与审批状态；带 `thread_id` 时续跑，带 `approve_tools` 时处理人工确认
+- `POST /run/stream`：与 `/run` 等价的 NDJSON 流式版本（请求体相同）；每完成一个节点就推送一行进度事件（`{"node":"plan","phase":"start"}` / `{"node":"plan","phase":"done","latency_ms":…}`），最后一行是 `{"node":"__end__","result":{…完整快照…}}`。真实模型一次任务要几秒到几十秒，前端靠它显示"正在规划 / 正在执行工具"
 - `GET /`：Web 控制台（静态页面，`/static/*` 提供资源）
 - `GET /evidence`：证据查看器页面，按 `?thread_id=...&index=...` 展示单条证据并高亮原文区间
 - `GET /history`：最近 20 条执行记录
-- `GET /executions/{thread_id}`：加载某次运行的完整快照（含调用链路、证据列表）与最近对话
+- `GET /executions/{thread_id}`：加载某次运行的完整快照（含调用链路、证据列表、运行时度量）与最近对话
+- `DELETE /executions/{thread_id}`：删除一条执行记录（含其多轮历史），不存在时返回 404
 - `GET /documents/{file_name}`：只读返回知识库中的原文，供证据页定位字符区间；路径被限制在知识库目录内
 - `GET /stats`：总数、answered 数、按状态分组
 - `GET /metrics`：Prometheus 文本格式的 `agent_executions_total`
@@ -264,5 +302,5 @@ curl -s localhost:8000/run -H 'Content-Type: application/json' \
 5. **超时是守护线程放弃等待**，Python 无法强杀线程；已避免线程池泄漏和阻塞退出，但长任务仍需可取消执行器。
 6. **SQLite 状态以 JSON 整体存储**：有 schema 版本位与保留期清理，但没有字段级索引和迁移框架，不适合高并发多写。
 7. **Dockerfile 已提供但未做生产级加固**：镜像以非 root 运行并带健康检查；生产部署还需补充资源限制、日志与安全扫描。
-8. **API 仍是同步阻塞模型**：没有流式输出、请求级限流与分布式追踪；`/metrics` 只是最小指标集。
+8. **流式与度量只到"够用"为止**：`/run/stream` 是 NDJSON 进度流（不是 token 级流式生成），度量是随状态落库的节点耗时与 LLM 用量；没有请求级限流、分布式追踪，`/metrics` 仍是最小指标集。
 9. **前端是原生 HTML/CSS/JS**：无构建步骤、无组件框架与前端测试，定位是可演示的控制台而不是完整产品。

@@ -7,13 +7,14 @@ invoke 接口。
 
 from __future__ import annotations
 
-import ast
 import difflib
 import json
 import re
 from typing import Any
 
+from ..expressions import extract_expression
 from ..paths import resolve_root
+from ..runtime import record_llm_usage
 from .base import LLMBase
 
 
@@ -31,36 +32,6 @@ def _closest_file(name: str) -> str | None:
     """文件名写错时给出最接近的候选，用于演示"重新规划"恢复链路。"""
     matches = difflib.get_close_matches(name, _knowledge_files(), n=1, cutoff=0.6)
     return matches[0] if matches else None
-
-
-# 表达式候选字符集；eE 用于科学计数法（1e309），孤立字母会被清理掉
-_EXPR_CHARS = re.compile(r"[\d.\s+\-*/%()eE]+")
-_ISOLATED_E = re.compile(r"(?<![\d.])[eE](?![+\-]?\d)|(?<=[\d.])[eE](?![+\-]?\d)")
-_HAS_DIGIT = re.compile(r"\d")
-
-
-def _extract_expression(query: str) -> str | None:
-    """从自然语言中抽取可被 ast 解析的算术表达式，抽不到就返回 None。
-
-    旧实现只截取数字/运算符字符，遇到 `1e309` 会把指数部分丢掉，最终
-    计算成 1。这里保留科学计数法，并用 ast 校验候选，避免把纯文本里的
-    字母 e 当成表达式。
-    """
-    match = _EXPR_CHARS.search(query)
-    if not match:
-        return None
-    raw = _ISOLATED_E.sub("", match.group(0))
-    candidates = [raw.strip(), *raw.split(), raw.strip("+-*/%() ")]
-    for candidate in candidates:
-        candidate = candidate.strip()
-        if not candidate or not _HAS_DIGIT.search(candidate):
-            continue
-        try:
-            ast.parse(candidate, mode="eval")
-        except SyntaxError:
-            continue
-        return candidate
-    return None
 
 
 class MockLLM(LLMBase):
@@ -81,14 +52,19 @@ class MockLLM(LLMBase):
         # 阶段 1：工具规划请求（由 graph 的 plan 节点设置）
         for msg in reversed(messages):
             if msg.get("role") == "system" and msg.get("stage") == "plan":
-                return {"content": "", "tool_calls": self._plan(user_msg)}
+                calls = self._plan(user_msg)
+                record_llm_usage(backend="mock", tool_calls=len(calls))
+                return {"content": "", "tool_calls": calls}
 
         # 阶段 2：修正规划请求
         for msg in reversed(messages):
             if msg.get("role") == "system" and msg.get("stage") == "reflect":
-                return {"content": "", "tool_calls": self._reflect(user_msg, messages)}
+                calls = self._reflect(user_msg, messages)
+                record_llm_usage(backend="mock", tool_calls=len(calls))
+                return {"content": "", "tool_calls": calls}
 
         # 阶段 3：生成最终回答（graph 的 finalize 节点）
+        record_llm_usage(backend="mock", tool_calls=0)
         return {"content": self._answer(user_msg, messages), "tool_calls": None}
 
     def _plan(self, query: str) -> list[dict[str, Any]]:
@@ -97,13 +73,13 @@ class MockLLM(LLMBase):
 
         # 纯算术表达式直接交给计算器
         stripped = query.strip()
-        if _EXPR_CHARS.fullmatch(stripped):
-            expression = _extract_expression(stripped)
+        if re.fullmatch(r"[\d.\s+\-*/%()eE]+", stripped):
+            expression = extract_expression(stripped)
             if expression:
                 return [self._call("calculator", {"expression": expression})]
 
         if re.search(r"计算|多少%|百分之|百分比|提升|差值|增长率|等于|求值", query):
-            expression = _extract_expression(query)
+            expression = extract_expression(query)
             # 抽不到表达式就不调用计算器，避免拿一个默认算式糊弄用户
             if expression:
                 calls.append(self._call("calculator", {"expression": expression}))

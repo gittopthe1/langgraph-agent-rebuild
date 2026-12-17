@@ -5,16 +5,20 @@ from __future__ import annotations
 import json
 import logging
 import os
+import queue
+import secrets
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
+from starlette.concurrency import run_in_threadpool
 
 from . import __version__
 from .service import AgentService
@@ -63,6 +67,7 @@ class RunResponse(BaseModel):
     numeric_hallucination: bool
     approval_required: bool
     pending_approval: list[dict[str, Any]]
+    metrics: dict[str, Any] = Field(default_factory=dict)
 
 
 app = FastAPI(title="LangGraph 多工具 Agent 服务", version=APP_VERSION)
@@ -91,7 +96,7 @@ def get_service() -> AgentService:
 def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
     """设置 AGENT_API_KEY 后启用简单鉴权；未设置时保持本地开放。"""
     expected = os.getenv("AGENT_API_KEY", "")
-    if expected and x_api_key != expected:
+    if expected and not secrets.compare_digest(x_api_key or "", expected):
         raise HTTPException(status_code=401, detail="缺少或错误的 X-API-Key")
 
 
@@ -197,6 +202,67 @@ def run(req: RunRequest) -> RunResponse:
     return RunResponse(**service.snapshot(state))
 
 
+@app.post("/run/stream", dependencies=[Depends(require_api_key)])
+def run_stream(req: RunRequest) -> StreamingResponse:
+    """NDJSON 流式执行：每个节点完成时立即推送一行进度，最后一行是完整结果。
+
+    真实模型一次任务要几十秒，同步 /run 会让前端一直转圈；这里把图执行放到
+    工作线程，主线程边等边把事件写给浏览器。
+    """
+    service = get_service()
+    events: queue.Queue[dict[str, Any] | None] = queue.Queue(maxsize=256)
+    cancel = threading.Event()
+
+    def produce() -> None:
+        try:
+            for event in service.run_stream(
+                query=req.query,
+                thread_id=req.thread_id,
+                extra_context=req.extra_context,
+                history=req.history,
+                approve_tools=req.approve_tools,
+            ):
+                if cancel.is_set():
+                    break
+                if event.get("node") == "__end__":
+                    # 最终状态太大，放进队列前先落库，避免占用有界队列
+                    event = {
+                        "node": "__end__",
+                        "phase": "done",
+                        "result": service.snapshot(event["state"]),
+                    }
+                events.put(event)
+        except Exception:  # noqa: BLE001
+            logger.exception("流式任务执行失败 thread_id=%s", req.thread_id)
+            events.put({"node": "__error__", "phase": "done", "detail": "任务执行失败，请稍后重试"})
+        finally:
+            events.put(None)
+
+    def lines() -> Iterator[bytes]:
+        worker = threading.Thread(target=produce, name="agent-run-stream", daemon=True)
+        worker.start()
+        try:
+            while True:
+                try:
+                    event = events.get(timeout=5.0)
+                except queue.Empty:
+                    # 心跳行：保持连接，避免代理把长时间无输出的连接当作超时断开
+                    yield b'{"node":"__ping__"}\n'
+                    continue
+                if event is None:
+                    break
+                yield (json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")
+        finally:
+            cancel.set()
+            worker.join(timeout=5.0)
+
+    return StreamingResponse(
+        lines(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @app.get("/history", dependencies=[Depends(require_api_key)])
 def history(limit: int = Query(20, ge=1, le=100)) -> list[dict[str, Any]]:
     return get_service().store.list(limit)
@@ -212,6 +278,16 @@ def execution(thread_id: str) -> dict[str, Any]:
     payload["history"] = state.history[-12:]
     payload["updated_at"] = state.updated_at
     return payload
+
+
+@app.delete("/executions/{thread_id}", dependencies=[Depends(require_api_key)])
+async def delete_execution(thread_id: str) -> dict[str, Any]:
+    """删除一条执行记录（含多轮历史）。删除操作走线程池，不阻塞事件循环。"""
+    service = get_service()
+    deleted = await run_in_threadpool(service.delete, thread_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="执行记录不存在")
+    return {"deleted": True, "thread_id": thread_id}
 
 
 @app.get("/documents/{file_name:path}", dependencies=[Depends(require_api_key)])
