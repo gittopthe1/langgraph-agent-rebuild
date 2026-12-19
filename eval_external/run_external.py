@@ -1,4 +1,4 @@
-"""外部评测运行脚本（尚未正式运行，无分数；见 eval_external/README.md）。
+"""外部评测运行脚本（2026-12-19 已正式运行，见 eval_external/REPORT.md）。
 
 与 benchmark/evaluate.py 使用相同的任务字段（id/query/expect_tools/
 expect_status/expect_answer），额外读取 category 做分类统计。数据根目录指向
@@ -6,7 +6,7 @@ eval_external/home/，因此知识库与结构化数据集完全使用外部材�
 不依赖仓库自带 data/。
 
 用法：
-- Mock 冒烟（只验证可加载）：python eval_external/run_external.py --limit 3
+- Mock 全量：python eval_external/run_external.py --backend mock
 - 正式评测（真实模型）：python eval_external/run_external.py --backend ollama
   结果写入 eval_external/report-<backend>.json，不覆盖 benchmark/ 的任何报告。
 """
@@ -91,6 +91,13 @@ def main(argv: list[str] | None = None) -> None:
             category = task.get("category", "uncategorized")
             category_total[category] += 1
             category_ok[category] += int(task_ok)
+            # 真实模型全量可能跑几十分钟：逐题打印进度便于盯超时/卡死
+            print(
+                f"[{len(details) + 1}/{len(tasks)}] {task['id']} "
+                f"{'OK' if task_ok else 'FAIL'} {state.answer_status} "
+                f"{elapsed_ms / 1000:.1f}s",
+                flush=True,
+            )
             details.append(
                 {
                     "id": task["id"],

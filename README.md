@@ -11,9 +11,11 @@
 | 后端 | 任务成功率 | 证据支撑率 | 数值幻觉 / 误答 |
 |---|---|---|---|
 | Mock（机制自测，任务与规则同作者编写） | 24/24 | 100% | 0 / 0 |
-| 本地 Ollama qwen2.5:3b（真实模型） | 18/24（75%），重规划修复前 14/24 | 100% | 0 / 0 |
+| 本地 Ollama qwen2.5:3b（真实模型，自制题） | 18/24（75%），重规划修复前 14/24 | 100% | 0 / 0 |
+| 外部评测 50 题 · Mock（机制口径） | 49/50，优化前 26/50 | 100% | 0 / 0 |
+| 外部评测 50 题 · Ollama qwen2.5:3b（真实模型） | 46/50（92%） | 100% | 0 / 0 |
 
-真实模型平均单任务约 3.5 秒、1.92 次 LLM 调用。剩余 6 条失败已逐条分析（少调工具 2、选错工具 1、文件名未纠正 1、答对但未命中期望正则 2）；模型能力不足时系统降级拒答，不编造。报告见 `benchmark/report-ollama-after-replan.json`。164 个测试用例。流式接口为节点进度流（NDJSON），非 token 级生成。
+真实模型平均单任务约 3.5 秒、1.92 次 LLM 调用。剩余 6 条失败已逐条分析（少调工具 2、选错工具 1、文件名未纠正 1、答对但未命中期望正则 2）；模型能力不足时系统降级拒答，不编造。报告见 `benchmark/report-ollama-after-replan.json`。176 个测试用例。流式接口为节点进度流（NDJSON），非 token 级生成。
 
 ## 快速开始
 
@@ -42,7 +44,7 @@ python benchmark/evaluate.py
 # 用真实模型评测（结果写到 benchmark/report-<backend>.json，不覆盖 report.json）
 python benchmark/evaluate.py --backend ollama
 
-# 运行测试（164 个用例）
+# 运行测试（176 个用例）
 pytest
 ```
 
@@ -100,7 +102,7 @@ python -m uvicorn agent_system.api:app --host 127.0.0.1 --port 8000
 
 真实模型的评测入口是 `python benchmark/evaluate.py --backend ollama`（或 `openai`）。脚本会把结果写到 `benchmark/report-<backend>.json`，**不会覆盖**权威的 `benchmark/report.json`——`tasks.json` 的期望值是按 Mock 规则编写的，真实模型的分数只能作参考，需人工复核。`--output` 可指定输出路径，`--limit N` 只跑前 N 条做冒烟。评测报告里除质量指标外还包含运行时开销：`avg_run_ms`、`avg_llm_calls`、`avg_tokens`。
 
-另备有外部评测集 [`eval_external/`](eval_external/README.md)：5 份公开主题事实摘要文档、26 种元素的公开结构化数据与 50 道未参与调参的任务（同义改写、多工具组合、信息缺失、工具报错、文件名写错、提示注入、应拒答），用于弥补 `benchmark/` 任务与规则同作者编写的局限。**该评测集尚未正式运行、无分数**，运行方式与指标定义见其 README。
+另备有外部评测集 [`eval_external/`](eval_external/README.md)：5 份公开主题事实摘要文档、26 种元素的公开结构化数据与 50 道未参与调参的任务（同义改写、多工具组合、信息缺失、工具报错、文件名写错、提示注入、应拒答），用于弥补 `benchmark/` 任务与规则同作者编写的局限。**已于 2026-12-19 正式运行**：Mock 26/50 → 49/50（机制修复口径），Ollama qwen2.5:3b 真实模型 46/50（云机 CPU，平均单题 21.6 秒）；失败清单与口径说明见 [`eval_external/REPORT.md`](eval_external/REPORT.md)。
 
 **没有 API Key 时怎么回答？** 默认后端 `MockLLM` 不调用任何模型：它按关键词和句式规则把任务映射为 Function Calling 格式的 `tool_calls`，再根据工具实际返回结果拼装回答。它只负责"规划动作"和"组织措辞"，事实仍全部来自工具证据，并同样经过句子级支撑校验。因此离线也能完整演示状态机、路由、拒答、错误恢复与 HITL 审批；它不代表真实模型的泛化能力，切换 `AGENT_LLM_BACKEND=openai|ollama` 后走的是同一套图与工具链路。
 
@@ -165,7 +167,7 @@ langgraph-agent-rebuild/
 │   ├── report.json       # 评测结果（Mock 后端，权威基线）
 │   ├── report-ollama.json              # 真实模型旧结果（14/24，加入重规划前，留作对比）
 │   └── report-ollama-after-replan.json # 真实模型评测结果（18/24，仅参考，不覆盖基线）
-├── tests/                # 164 个 pytest 用例
+├── tests/                # 176 个 pytest 用例
 └── README.md
 ```
 

@@ -22,7 +22,7 @@
 - Web 控制台：多轮对话、节点进度流（NDJSON）、工具调用链路、
   证据查看器原文高亮、高风险工具人工确认（HITL）与断点恢复。
 - 执行记录落库 SQLite，支持按 `thread_id` 恢复历史与多轮续跑。
-- 164 个测试用例；GitHub Actions CI 工作流已备好（Python 3.10 / 3.11 / 3.12，
+- 176 个测试用例；GitHub Actions CI 工作流已备好（Python 3.10 / 3.11 / 3.12，
   pytest + ruff），待仓库所有者手动添加，见 `docs/ci-workflow.md`。
 
 ### 评测口径（重要）

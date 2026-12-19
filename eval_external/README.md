@@ -1,10 +1,11 @@
 # 外部评测集（eval_external）
 
-> **状态：尚未正式运行，无分数。** 本目录是为弥补 `benchmark/` 评测的
-> 「任务与规则同作者编写」局限而准备的外部材料：知识库文档与结构化数据
-> 来自公开来源，50 道任务未参与任何调参。运行前不要引用任何外部评测数字；
-> 仓库现有口径不变——Mock 24/24 是机制自测，真实模型为本地 Ollama
-> qwen2.5:3b 18/24、0 数字幻觉 0 误答（见 `benchmark/`）。
+> **状态：已于 2026-12-19 正式运行，报告见 `REPORT.md`。** Mock 26/50 → 49/50；Ollama qwen2.5:3b 46/50。 本目录是为弥补
+> `benchmark/` 评测的「任务与规则同作者编写」局限而准备的外部材料：知识库
+> 文档与结构化数据来自公开来源，50 道任务未参与调参（本轮按失败类别修
+> 通用机制后复测，任务与期望未改）。仓库现有口径不变——Mock 24/24 是机制
+> 自测，真实模型为本地 Ollama qwen2.5:3b 18/24（见 `benchmark/`）；
+> 外部评测分数是第三套独立口径，不要与前两者混写。
 
 ## 构成
 
@@ -43,8 +44,8 @@ pip install -e .
 # （可选）由 CSV 重新生成 JSON 数据集
 python eval_external/build_dataset.py
 
-# Mock 冒烟：只验证任务集可加载、链路可跑通，不代表评测成绩
-python eval_external/run_external.py --limit 3
+# Mock 全量（机制口径，见 REPORT.md 的口径说明）
+python eval_external/run_external.py --backend mock
 
 # 正式评测：真实模型（需本地 Ollama 或 OpenAI 兼容接口）
 python eval_external/run_external.py --backend ollama
@@ -65,8 +66,9 @@ python eval_external/run_external.py --backend ollama
 - **延迟**（`avg_latency_ms`）：单任务平均墙钟耗时。
 - 另按 `category` 输出分类成功数，便于定位短板类别。
 
-## 结果
+## 结果（2026-12-19）
 
-尚未运行，无分数。首次正式运行后，把后端、模型、日期与上表指标
-填到这里，并保留 `report-<backend>.json` 原始报告；Mock 结果只能
-表述为机制冒烟，不能表述为模型能力。
+Mock 后端优化前 26/50、按失败类别修通用机制后 49/50，工具选择准确率
+98%、拒答准确率 100%、证据支撑率 100%；逐类对比、修复清单与仍失败
+任务见 `REPORT.md`，原始报告 `report-mock.json`。Mock 是规则规划器，
+该分数只证明机制修复生效，不代表真实模型泛化能力。

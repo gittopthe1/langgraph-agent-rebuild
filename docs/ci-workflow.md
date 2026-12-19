@@ -1,7 +1,7 @@
 # CI 工作流（待手动添加）
 
 仓库尚无 CI。工作流文件已写好并本地验证（YAML 合法；`pip install -e ".[dev]"`
-与 pyproject 的 dev 依赖一致；本地 ruff 全部通过、pytest 164 passed），
+与 pyproject 的 dev 依赖一致；本地 ruff 全部通过、pytest 176 passed），
 但 Muse 的 GitHub App 没有 workflows 权限，无法通过连接器推送
 `.github/workflows/` 下的文件（GitHub 返回 403）。请仓库所有者手动添加：
 

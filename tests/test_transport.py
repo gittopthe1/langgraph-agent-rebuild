@@ -74,3 +74,27 @@ def test_non_object_response_is_rejected(monkeypatch):
 
     with pytest.raises(LLMError):
         transport.post_json("http://example", payload={}, retries=0)
+
+
+def test_loopback_bypasses_env_proxy(monkeypatch):
+    seen = {}
+
+    class FakeClient:
+        def __init__(self, trust_env=True):
+            seen["trust_env"] = trust_env
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, **kwargs):
+            seen["url"] = url
+            return FakeResponse(200, {"ok": True})
+
+    monkeypatch.setattr(transport.httpx, "Client", FakeClient)
+    assert transport.post_json(
+        "http://127.0.0.1:11434/api/chat", payload={}, retries=0
+    ) == {"ok": True}
+    assert seen["trust_env"] is False

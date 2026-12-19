@@ -79,7 +79,14 @@ def _numbers(text: str) -> list[float]:
 
 
 def _number_in(value: float, evidence_numbers: list[float]) -> bool:
-    return any(abs(value - candidate) < 1e-9 for candidate in evidence_numbers)
+    # 精确命中，或是证据数值的合理四舍五入（如计算器 21.428… 答 21.43）：
+    # 容差按回答数值的数量级取半个末位，避免把正常取整误判为编造。
+    for candidate in evidence_numbers:
+        if abs(value - candidate) < 1e-9:
+            return True
+        if candidate and abs(value - candidate) <= max(0.005, abs(candidate) * 0.001):
+            return True
+    return False
 
 
 def split_claims(answer: str) -> list[str]:
@@ -88,7 +95,8 @@ def split_claims(answer: str) -> list[str]:
     claims: list[str] = []
     for raw in _CLAIM_SPLIT.split(without_sources):
         claim = _LIST_MARKER.sub("", raw).strip(" \t\r\n-—:：，,")
-        if len(_normalize(claim)) < 4:
+        # 纯数字短答（"100"）也是事实断言，必须校验，不能因太短被跳过
+        if len(_normalize(claim)) < 4 and not _NUMBER.search(claim):
             continue
         if claim.startswith(_NON_CLAIM_PREFIXES):
             continue

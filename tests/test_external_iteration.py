@@ -111,3 +111,32 @@ def test_weak_single_word_overlap_does_not_retrieve(tmp_path):
     hits = tool.run("身体活动建议是什么", 3)
     assert hits
     assert "150" in hits[0]["text"]
+
+
+def test_grounding_checks_bare_number_answer():
+    from agent_system.grounding import verify_grounding
+
+    report = verify_grounding("100", ["查询到 17 条记录"])
+    assert report.numeric_hallucination
+    assert verify_grounding("17", ["查询到 17 条记录"]).coverage == 1.0
+
+
+def test_grounding_allows_reasonable_rounding():
+    from agent_system.grounding import verify_grounding
+
+    report = verify_grounding(
+        "平均每天约 21.43 分钟", ["计算结果：150/7 = 21.428571428571427"]
+    )
+    assert not report.numeric_hallucination
+
+
+def test_evidence_sources_collected_for_citation():
+    from agent_system.graph import AgentGraph
+
+    sources = AgentGraph._evidence_sources(
+        {
+            "knowledge_search": [{"source": "docs/a.md"}, {"source": "docs/a.md"}],
+            "document_parse": {"file": "b.md"},
+        }
+    )
+    assert sources == ["a.md", "b.md"]

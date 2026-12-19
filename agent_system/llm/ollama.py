@@ -54,7 +54,13 @@ class OllamaLLM(LLMBase):
             payload["options"] = options
 
         started = time.perf_counter()
-        data = post_json(f"{self.base_url}/api/chat", payload=payload, timeout=120.0)
+        # CPU 推理单次调用可达分钟级：超时可由 AGENT_LLM_TIMEOUT 调整，
+        # 默认 120 秒与此前写死值一致。
+        try:
+            timeout = float(os.getenv("AGENT_LLM_TIMEOUT", "120"))
+        except ValueError:
+            timeout = 120.0
+        data = post_json(f"{self.base_url}/api/chat", payload=payload, timeout=timeout)
         latency_ms = round((time.perf_counter() - started) * 1000, 2)
         message = data.get("message")
         if not isinstance(message, dict):

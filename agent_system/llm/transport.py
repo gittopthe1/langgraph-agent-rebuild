@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import time
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
@@ -24,6 +25,15 @@ def _env_number(name: str, default: float) -> float:
         return float(os.getenv(name, default))
     except ValueError:
         return default
+
+
+def _post(url: str, **kwargs: Any) -> httpx.Response:
+    # 本地 Ollama 不应走环境代理：代理变量格式异常时 httpx 会在构造
+    # Client 时抛 InvalidURL，把本地调用直接打挂。回环地址绕过代理。
+    if urlparse(url).hostname in {"localhost", "127.0.0.1", "::1"}:
+        with httpx.Client(trust_env=False) as client:
+            return client.post(url, **kwargs)
+    return httpx.post(url, **kwargs)
 
 
 def post_json(
@@ -42,8 +52,8 @@ def post_json(
 
     for attempt in range(max(0, retries) + 1):
         try:
-            response = httpx.post(url, headers=headers, json=payload, timeout=timeout)
-        except httpx.HTTPError as exc:
+            response = _post(url, headers=headers, json=payload, timeout=timeout)
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             last_error = exc
         else:
             status = response.status_code
