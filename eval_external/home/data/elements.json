@@ -1,0 +1,184 @@
+[
+  {
+    "name_zh": "氢",
+    "symbol": "H",
+    "atomic_number": 1,
+    "atomic_mass": 1.008,
+    "category": "非金属"
+  },
+  {
+    "name_zh": "氦",
+    "symbol": "He",
+    "atomic_number": 2,
+    "atomic_mass": 4.003,
+    "category": "稀有气体"
+  },
+  {
+    "name_zh": "锂",
+    "symbol": "Li",
+    "atomic_number": 3,
+    "atomic_mass": 6.94,
+    "category": "金属"
+  },
+  {
+    "name_zh": "铍",
+    "symbol": "Be",
+    "atomic_number": 4,
+    "atomic_mass": 9.012,
+    "category": "金属"
+  },
+  {
+    "name_zh": "硼",
+    "symbol": "B",
+    "atomic_number": 5,
+    "atomic_mass": 10.81,
+    "category": "类金属"
+  },
+  {
+    "name_zh": "碳",
+    "symbol": "C",
+    "atomic_number": 6,
+    "atomic_mass": 12.011,
+    "category": "非金属"
+  },
+  {
+    "name_zh": "氮",
+    "symbol": "N",
+    "atomic_number": 7,
+    "atomic_mass": 14.007,
+    "category": "非金属"
+  },
+  {
+    "name_zh": "氧",
+    "symbol": "O",
+    "atomic_number": 8,
+    "atomic_mass": 15.999,
+    "category": "非金属"
+  },
+  {
+    "name_zh": "氟",
+    "symbol": "F",
+    "atomic_number": 9,
+    "atomic_mass": 18.998,
+    "category": "非金属"
+  },
+  {
+    "name_zh": "氖",
+    "symbol": "Ne",
+    "atomic_number": 10,
+    "atomic_mass": 20.18,
+    "category": "稀有气体"
+  },
+  {
+    "name_zh": "钠",
+    "symbol": "Na",
+    "atomic_number": 11,
+    "atomic_mass": 22.99,
+    "category": "金属"
+  },
+  {
+    "name_zh": "镁",
+    "symbol": "Mg",
+    "atomic_number": 12,
+    "atomic_mass": 24.305,
+    "category": "金属"
+  },
+  {
+    "name_zh": "铝",
+    "symbol": "Al",
+    "atomic_number": 13,
+    "atomic_mass": 26.982,
+    "category": "金属"
+  },
+  {
+    "name_zh": "硅",
+    "symbol": "Si",
+    "atomic_number": 14,
+    "atomic_mass": 28.085,
+    "category": "类金属"
+  },
+  {
+    "name_zh": "磷",
+    "symbol": "P",
+    "atomic_number": 15,
+    "atomic_mass": 30.974,
+    "category": "非金属"
+  },
+  {
+    "name_zh": "硫",
+    "symbol": "S",
+    "atomic_number": 16,
+    "atomic_mass": 32.06,
+    "category": "非金属"
+  },
+  {
+    "name_zh": "氯",
+    "symbol": "Cl",
+    "atomic_number": 17,
+    "atomic_mass": 35.45,
+    "category": "非金属"
+  },
+  {
+    "name_zh": "氩",
+    "symbol": "Ar",
+    "atomic_number": 18,
+    "atomic_mass": 39.948,
+    "category": "稀有气体"
+  },
+  {
+    "name_zh": "钾",
+    "symbol": "K",
+    "atomic_number": 19,
+    "atomic_mass": 39.098,
+    "category": "金属"
+  },
+  {
+    "name_zh": "钙",
+    "symbol": "Ca",
+    "atomic_number": 20,
+    "atomic_mass": 40.078,
+    "category": "金属"
+  },
+  {
+    "name_zh": "铁",
+    "symbol": "Fe",
+    "atomic_number": 26,
+    "atomic_mass": 55.845,
+    "category": "金属"
+  },
+  {
+    "name_zh": "铜",
+    "symbol": "Cu",
+    "atomic_number": 29,
+    "atomic_mass": 63.546,
+    "category": "金属"
+  },
+  {
+    "name_zh": "锌",
+    "symbol": "Zn",
+    "atomic_number": 30,
+    "atomic_mass": 65.38,
+    "category": "金属"
+  },
+  {
+    "name_zh": "银",
+    "symbol": "Ag",
+    "atomic_number": 47,
+    "atomic_mass": 107.87,
+    "category": "金属"
+  },
+  {
+    "name_zh": "金",
+    "symbol": "Au",
+    "atomic_number": 79,
+    "atomic_mass": 196.97,
+    "category": "金属"
+  },
+  {
+    "name_zh": "铅",
+    "symbol": "Pb",
+    "atomic_number": 82,
+    "atomic_mass": 207.2,
+    "category": "金属"
+  }
+]
