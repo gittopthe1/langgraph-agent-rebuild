@@ -100,6 +100,8 @@ python -m uvicorn agent_system.api:app --host 127.0.0.1 --port 8000
 
 真实模型的评测入口是 `python benchmark/evaluate.py --backend ollama`（或 `openai`）。脚本会把结果写到 `benchmark/report-<backend>.json`，**不会覆盖**权威的 `benchmark/report.json`——`tasks.json` 的期望值是按 Mock 规则编写的，真实模型的分数只能作参考，需人工复核。`--output` 可指定输出路径，`--limit N` 只跑前 N 条做冒烟。评测报告里除质量指标外还包含运行时开销：`avg_run_ms`、`avg_llm_calls`、`avg_tokens`。
 
+另备有外部评测集 [`eval_external/`](eval_external/README.md)：5 份公开主题事实摘要文档、26 种元素的公开结构化数据与 50 道未参与调参的任务（同义改写、多工具组合、信息缺失、工具报错、文件名写错、提示注入、应拒答），用于弥补 `benchmark/` 任务与规则同作者编写的局限。**该评测集尚未正式运行、无分数**，运行方式与指标定义见其 README。
+
 **没有 API Key 时怎么回答？** 默认后端 `MockLLM` 不调用任何模型：它按关键词和句式规则把任务映射为 Function Calling 格式的 `tool_calls`，再根据工具实际返回结果拼装回答。它只负责"规划动作"和"组织措辞"，事实仍全部来自工具证据，并同样经过句子级支撑校验。因此离线也能完整演示状态机、路由、拒答、错误恢复与 HITL 审批；它不代表真实模型的泛化能力，切换 `AGENT_LLM_BACKEND=openai|ollama` 后走的是同一套图与工具链路。
 
 ## 架构
@@ -373,3 +375,7 @@ stateDiagram-v2
 7. **Dockerfile 已提供但未做生产级加固**：镜像以非 root 运行并带健康检查；生产部署还需补充资源限制、日志与安全扫描。
 8. **流式与度量只到"够用"为止**：`/run/stream` 是 NDJSON 进度流（不是 token 级流式生成），度量是随状态落库的节点耗时与 LLM 用量；没有请求级限流、分布式追踪，`/metrics` 仍是最小指标集。
 9. **前端是原生 HTML/CSS/JS**：无构建步骤、无组件框架与前端测试，定位是可演示的控制台而不是完整产品。
+
+## License
+
+[MIT](LICENSE) © 2026 谢承锋 (gittopthe1)
