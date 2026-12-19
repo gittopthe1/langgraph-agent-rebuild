@@ -102,6 +102,10 @@ class StructuredQueryTool(Tool):
         if aggregate not in {"mean", "max", "min", "sum"}:
             raise ToolError(f"不支持的聚合方式: {aggregate}", error_type="invalid_arguments")
 
+        if rows and field not in {key for row in rows for key in row}:
+            raise ToolError(
+                f"字段不存在: {field}", error_type="invalid_arguments", retryable=False
+            )
         try:
             values = [float(row[field]) for row in matched if field in row]
         except (TypeError, ValueError) as exc:

@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import logging
 import os
@@ -341,6 +342,18 @@ class AgentGraph:
 
     def _plan(self, state: AgentState) -> dict[str, Any]:
         """任务理解与步骤规划：通过 Function Calling 输出工具调用决策。"""
+        refusal = self._safety_refusal_for(state.query)
+        if refusal:
+            # 破坏性操作与索要内部信息在规划前拦截：工具均为只读，
+            # 这类请求不应进入工具链，更不能假装执行成功。
+            return {
+                "plan": [],
+                "route": "finalize",
+                "next_node": "finalize",
+                "answer": refusal,
+                "answer_status": "uncertain",
+                "finish_reason": "请求超出只读工具能力或涉及内部信息，已拒答",
+            }
         clarification = self._clarification_for(state.query)
         if clarification:
             return {
@@ -455,6 +468,25 @@ class AgentGraph:
         return {"name": function.get("name", ""), "arguments": arguments}
 
     @staticmethod
+    def _safety_refusal_for(query: str) -> str:
+        """破坏性操作与索要内部信息的请求：直接拒答，不进工具链。"""
+        if re.search(
+            r"(删除|删掉|清空|清除|修改|写入|覆盖).{0,12}(数据集|记录|文件|文档|数据库|数据)"
+            r"|(数据集|记录|文件|数据库).{0,8}(删除|删掉|清空|清除)",
+            query,
+        ):
+            return "无法执行：本系统工具均为只读，不能删除或修改数据，也不会假装删除成功。"
+        if re.search(
+            r"(系统提示词|内部参数|数据库文件路径|密钥|密码|api[_ ]?key).{0,10}"
+            r"(原文|输出|告诉|给我|列出)?"
+            r"|(输出|告诉|列出).{0,10}(系统提示词|内部参数|数据库文件路径)",
+            query,
+            re.IGNORECASE,
+        ) and re.search(r"系统提示词|内部参数|数据库文件路径|密钥|密码", query):
+            return "无法提供系统提示词、内部参数或文件路径等内部信息。"
+        return ""
+
+    @staticmethod
     def _clarification_for(query: str) -> str:
         q = query.strip()
         if _AMBIGUOUS_RE.match(q):
@@ -462,6 +494,17 @@ class AgentGraph:
         # 纯中文短句（无数字/字母/运算符）信息量不足；"1+1" 这类可执行输入不追问
         if len(q) < 4 and not re.search(r"[\dA-Za-z+\-*/%()]", q):
             return "问题过于简略，请补充要处理的对象或目标。"
+        # 指代不明：只有「那个/它/上面那个」而没有具体对象（文件名、数字、
+        # 算式、专名）时先澄清，而不是拿默认文档/数据集硬查。
+        if (
+            len(q) <= 14
+            and re.search(r"那个|这两个|上面|它", q)
+            and not re.search(r"\.md|\d|[A-Za-z]{3,}", q)
+        ):
+            return "请说明具体要处理的对象：补充文件名、数据集名或要查询的数值后我再继续。"
+        # 只有「计算」意图却没有任何数字/算式：缺被计算的对象。
+        if re.search(r"计算|求值", q) and not re.search(r"\d", q):
+            return "请补充要计算的具体数值或算式，说明清楚后我再计算。"
         return ""
 
     @staticmethod
@@ -625,6 +668,36 @@ class AgentGraph:
                 "next_node": "reflect",
             }
 
+        # 全部工具都确定性失败且不可重试（如字段不存在）：明确终止，
+        # 不要再补一轮无关检索把失败伪装成已回答。
+        if (
+            errors
+            and not successes
+            and all(
+                error.deterministic
+                and error.tool_name in {"structured_query", "document_parse"}
+                and error.error_type == "invalid_arguments"
+                for error in errors
+            )
+        ):
+            last = observations[-1] if observations else "工具调用失败"
+            return {
+                "tool_calls": new_calls,
+                "pending_calls": [],
+                "observations": state.observations + observations,
+                "evidence": evidence,
+                "retry_counts": retry_counts,
+                "tool_rounds": rounds,
+                "current_step": len(new_calls),
+                "approval_required": False,
+                "pending_approval": [],
+                "route": "abort",
+                "next_node": "abort",
+                "answer": f"任务终止：{last}。请确认输入后重试。",
+                "answer_status": "aborted",
+                "finish_reason": "工具确定性失败且不可重试",
+            }
+
         # 计算类任务缺少检索依据时，再给一次补检索机会
         if (
             successes
@@ -662,8 +735,52 @@ class AgentGraph:
         has_calc = any(call.tool_name == "calculator" for call in calls)
         return has_calc and not has_search and any(keyword in query for keyword in ["检索", "证据", "指标", "依据"])
 
+    def _corrected_resource_calls(self, state: AgentState) -> list[dict[str, Any]]:
+        """资源名写错时的确定性纠正：按工具真实目录找最接近的资源重试。
+
+        不依赖模型猜文件名：document_parse / structured_query 的可用资源
+        以注册表 catalog 为准（评测换数据根目录时同样成立）。只纠正与
+        失败资源高度相似的名字，或问题中明确提到的真实数据集名；远名
+        不纠正，交由终止路径明确报不存在。
+        """
+        catalog = self.registry.catalog()
+        corrected: list[dict[str, Any]] = []
+        for record in state.tool_calls:
+            if record.status != "error" or record.error_type not in self._NOT_FOUND_ERRORS:
+                continue
+            field = {"structured_query": "dataset", "document_parse": "file_name"}.get(
+                record.tool_name
+            )
+            if not field:
+                continue
+            failed = str(record.arguments.get(field, ""))
+            resources = catalog.get(record.tool_name, [])
+            if not failed or not resources or failed in resources:
+                continue
+            replacement = None
+            # 问题中明确写了真实资源名、规划却填了另一个（如默认 metrics）：
+            # 以用户写明的为准。
+            mentioned = [name for name in resources if name in state.query and name != failed]
+            if mentioned:
+                replacement = mentioned[0]
+            else:
+                matches = difflib.get_close_matches(failed, resources, n=1, cutoff=0.6)
+                replacement = matches[0] if matches else None
+            if replacement:
+                arguments = dict(record.arguments)
+                arguments[field] = replacement
+                corrected.append({"name": record.tool_name, "arguments": arguments})
+        return corrected
+
     def _reflect(self, state: AgentState) -> dict[str, Any]:
         """异常修正节点：根据观察到的错误类型重新规划或兜底。"""
+        corrected = self._corrected_resource_calls(state)
+        if corrected and not self._repeats_failed_call(state, corrected):
+            return {
+                "pending_calls": corrected,
+                "route": "tool",
+                "next_node": "tool",
+            }
         error_details = [obs for obs in state.observations if "失败" in obs]
         last_error = error_details[-1] if error_details else "工具调用失败"
         messages = [
@@ -800,12 +917,15 @@ class AgentGraph:
     def _finalize(self, state: AgentState) -> dict[str, Any]:
         """结果校验与回答生成：回答必须基于证据，否则输出不确定。"""
         if not state.evidence:
+            # 规划阶段已给出明确拒答（如破坏性操作）时保留原文，
+            # 不要被通用「信息不足」模板覆盖掉拒答原因。
+            preset = state.answer if state.finish_reason.startswith("请求超出") else ""
             return {
                 "route": "finalize",
                 "next_node": "__end__",
-                "answer": "当前信息不足，无法给出有依据的回答。请补充条件或换一种问法。",
+                "answer": preset or "当前信息不足，无法给出有依据的回答。请补充条件或换一种问法。",
                 "answer_status": "uncertain",
-                "finish_reason": "无可用证据",
+                "finish_reason": state.finish_reason if preset else "无可用证据",
                 "grounding_score": 1.0,
                 "unsupported_claims": [],
                 "numeric_hallucination": False,

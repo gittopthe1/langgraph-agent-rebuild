@@ -89,41 +89,87 @@ class MockLLM(LLMBase):
         file_name = file_match.group(1) if file_match else None
         # 显式指定不存在的数据集时，不注入检索，以便真实触发 dataset_not_found 修正链路
         explicit_missing_dataset = "不存在的数据集" in query
+        # 文档解析只在明确要求解析/分段/表格/键值对或给出文件名时触发；
+        # 「检索手卫生文档说明」「文档里说……」是检索意图，不是解析意图。
         if re.search(r"表格|表格数据|rows|配置表", query):
             calls.append(self._call("document_parse", {"file_name": file_name or "config.md", "mode": "table"}))
-        elif re.search(r"配置|参数|kv|键值对", query):
+        elif re.search(r"键值对|kv", query) or (file_name and re.search(r"配置|参数", query)):
             calls.append(self._call("document_parse", {"file_name": file_name or "config.md", "mode": "kv"}))
-        elif re.search(r"文档|分段|段落|解析", query):
+        elif re.search(r"分段|段落|解析", query) or file_name:
             calls.append(
                 self._call("document_parse", {"file_name": file_name or "project_notes.md", "mode": "paragraphs"})
             )
 
-        if re.search(r"数据集|指标|汇总|排名|count|mean|max|min", query):
+        # 数据集名两种写法都认：「elements 数据集」与「数据集 elements」，
+        # 以及「查询 elements 中……」。字段名（category/atomic_mass）不当数据集。
+        dataset = None
+        for pattern in (
+            r"([A-Za-z][A-Za-z0-9_-]*)\s*数据集",
+            r"数据集\s*([A-Za-z][A-Za-z0-9_-]*)",
+            r"(?:查询|统计|假装[^，。]*查询了?)\s*([A-Za-z][A-Za-z0-9_-]*)\s*(?:中|里|的)",
+        ):
+            match = re.search(pattern, query)
+            if match:
+                dataset = match.group(1)
+                break
+        if dataset or re.search(r"数据集|指标|汇总|排名|count|mean|max|min", query):
             filters: dict[str, str] = {}
             project = re.search(r"项目\s*([A-Za-z0-9_-]+)", query)
             if project:
                 filters["project"] = project.group(1)
+            # 显式字段过滤：「category 为金属」「category=金属」
+            field_filter = re.search(
+                r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:为|=|是)\s*([^\s，。；、的]+)", query
+            )
+            if field_filter and field_filter.group(1) not in {"dataset"}:
+                filters[field_filter.group(1)] = field_filter.group(2)
+            # 类别计数：「稀有气体的数量」「金属有 100 条」→ category 过滤
+            category_count = re.search(r"数据集里\s*([^\s，。；、]+?)的数量", query)
+            if category_count and "category" not in filters:
+                filters["category"] = category_count.group(1)
+            category_claim = re.search(r"(金属|非金属|类金属|稀有气体)有\s*\d+\s*条", query)
+            if category_claim and "category" not in filters:
+                filters["category"] = category_claim.group(1)
             aggregate = "list"
             for agg in ("mean", "max", "min", "count", "sum"):
                 if agg in query.lower():
                     aggregate = agg
                     break
-            dataset_match = re.search(r"数据集\s*([A-Za-z0-9_-]+)", query)
-            dataset = dataset_match.group(1) if dataset_match else "metrics"
+            if aggregate == "list" and re.search(r"数量|多少条|几条", query) and filters:
+                aggregate = "count"
+            # 聚合字段：「atomic_mass 最大的元素」「density 的最大值」
+            agg_field = re.search(
+                r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:最大|最小|最高|最低|平均|的(?:最大值|最小值|平均值))",
+                query,
+            )
+            if agg_field:
+                filters["_field"] = agg_field.group(1)
+                if aggregate == "list":
+                    aggregate = (
+                        "max" if re.search(r"最大|最高", query) else
+                        "min" if re.search(r"最小|最低", query) else "mean"
+                    )
             args: dict[str, Any] = {
-                "dataset": dataset,
+                "dataset": dataset or "metrics",
                 "filters": filters,
                 "aggregate": aggregate,
             }
-            if re.search(r"排序|排名|从高到低|从低到高|降序|升序|最高|最低", query):
-                args["sort_by"] = "value"
-                args["order"] = "desc" if re.search(r"从高到低|降序|最高|排名", query) else "asc"
+            if aggregate == "list" and re.search(
+                r"排序|排名|从高到低|从低到高|降序|升序", query
+            ):
+                args["sort_by"] = filters.get("_field", "value")
+                args["order"] = "desc" if re.search(r"从高到低|降序|排名", query) else "asc"
             limit_match = re.search(r"(?:前|top)\s*(\d+)\s*条", query, re.IGNORECASE)
-            if limit_match:
+            if limit_match and aggregate == "list":
                 args["limit"] = int(limit_match.group(1))
             calls.append(self._call("structured_query", args))
 
-        if (not calls or re.search(r"检索|查|指标|是什么|定义|怎么|如何|说明|依据", query)) and not explicit_missing_dataset:
+        # 检索注入收窄：已有明确工具计划时，只在问题确实要求检索/查资料/
+        # 指标依据时才补检索，避免给纯结构化/计算任务硬塞无关证据。
+        if (
+            not calls
+            or re.search(r"检索|查资料|查一下说明|查看|指标|是什么|定义|依据|指南|说明", query)
+        ) and not explicit_missing_dataset:
             calls.insert(0, self._call("knowledge_search", {"query": query, "top_k": 3}))
 
         # 明确要求"不要检索/不依据证据"的问题：不注入检索，避免与用户意图冲突

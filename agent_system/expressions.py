@@ -43,14 +43,14 @@ def extract_expression(query: str) -> str | None:
     只含一个数字的候选（"3 个苹果"、"2024 年"）不是算式，返回 None：
     调用方要的是"可以交给计算器的算式"，不是"文本里出现的数字"。
     """
-    match = _EXPR_CHARS.search(query)
-    if not match:
-        return None
-    raw = _ISOLATED_E.sub("", match.group(0))
-    candidates = [raw.strip(), *raw.split(), raw.strip("+-*/%() ")]
-    for candidate in candidates:
-        candidate = candidate.strip()
-        if not candidate or not _is_expression(candidate):
-            continue
-        return candidate
+    # 逐个检查所有数字/运算符片段：问题里先出现的孤立数字（如「每周 150
+    # 分钟……：150/7」中的 150）不是算式，不能挡住后面真正的算式。
+    for match in _EXPR_CHARS.finditer(query):
+        raw = _ISOLATED_E.sub("", match.group(0))
+        candidates = [raw.strip(), *raw.split(), raw.strip("+-*/%() ")]
+        for candidate in candidates:
+            candidate = candidate.strip()
+            if not candidate or not _is_expression(candidate):
+                continue
+            return candidate
     return None
