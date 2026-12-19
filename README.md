@@ -302,6 +302,66 @@ curl -s localhost:8000/run -H 'Content-Type: application/json' \
   -d '{"query":"1+1","thread_id":"demo","approve_tools":["calculator"]}'
 ```
 
+## 架构图与界面截图
+
+### 系统架构图
+
+```mermaid
+flowchart TB
+    U["用户 / 调用方"] --> WEB["Web 控制台<br/>agent_system/static 纯静态"]
+    U --> API["FastAPI 接口<br/>agent_system/api.py"]
+    WEB --> API
+    API --> SVC["服务组装层<br/>agent_system/service.py"]
+    SVC --> GRAPH["LangGraph 状态机<br/>agent_system/graph.py"]
+    GRAPH --> LLM["可插拔 LLM<br/>Mock / Ollama / OpenAI 兼容"]
+    GRAPH --> REG["工具注册表<br/>Schema 校验 · 超时 · 轨迹"]
+    REG --> T1["knowledge_search<br/>知识库检索"]
+    REG --> T2["document_parse<br/>文档解析"]
+    REG --> T3["structured_query<br/>结构化查询聚合"]
+    REG --> T4["calculator<br/>AST 白名单计算"]
+    GRAPH --> GND["句子级证据校验<br/>agent_system/grounding.py"]
+    GND --> ANS["带证据的回答<br/>或降级拒答"]
+    SVC --> DB["SQLite 持久化<br/>agent_system/storage.py WAL"]
+    API --> STREAM["NDJSON 节点进度流<br/>POST /run/stream"]
+    STREAM --> WEB
+```
+
+图注：控制台与 API 共用同一服务层，状态机是唯一编排核心，LLM 只负责规划动作与组织措辞，事实全部来自 4 类工具返回的证据。`finalize` 前的句子级校验核对数值与 bigram 支撑度，无证据或支撑不足时降级为「信息不足」，不让模型自由发挥。每次运行按 `thread_id` 落库 SQLite，支持多轮续跑与历史恢复；流式接口是节点进度流（NDJSON），非 token 级生成。
+
+### 状态机执行流程图
+
+```mermaid
+stateDiagram-v2
+    [*] --> plan: 用户任务
+    plan --> clarify: 输入过短或纯问候
+    clarify --> [*]: 追问必要信息
+    plan --> approval: 高风险工具待批准
+    approval --> tool: 批准后从 tool 恢复
+    approval --> abort: 拒绝则终止
+    plan --> tool: Function Calling 工具决策
+    tool --> finalize: 成功且有证据
+    tool --> reflect: 可修正错误
+    tool --> finalize: 不可修正错误 无证据拒答
+    reflect --> tool: 重规划 每工具最多重试 2 次
+    reflect --> abort: 超过上限或重复注定失败
+    finalize --> [*]: 证据校验通过后回答
+    abort --> [*]: 说明失败原因
+```
+
+图注：所有节点读写同一个 `AgentState`（目标、计划、工具轨迹、证据、重试计数、多轮历史），这是断点续跑与旧证据隔离的基础。工具异常按 `error_type` 与 `retryable` 分类，`reflect` 据此换工具、改参数或终止，并拦截重复注定失败的调用防止空转。高风险工具（`AGENT_APPROVAL_TOOLS`）在执行前进入 `approval` 保存 `pending_calls`，批准后从 `tool` 节点恢复而非重新规划。
+
+### 界面截图（待补）
+
+截图的建议清单、启动命令、示例输入、图注与隐私检查见 [`docs/screenshots.md`](docs/screenshots.md)。PNG 截图尚未上传到仓库，下方仅预留引用位置，补图后取消注释即可显示：
+
+<!-- 待补截图，文件就绪后取消注释：
+![Web 控制台与节点进度](docs/assets/screenshot-console-run.png)
+![证据查看器原文高亮](docs/assets/screenshot-evidence-viewer.png)
+![工具调用链路与重试修正](docs/assets/screenshot-tool-trace.png)
+![高风险工具人工确认](docs/assets/screenshot-approval.png)
+-->
+
+
 ## 已知限制
 
 1. **Mock 后端是规则驱动的**：工具选择 100% 只说明编排链路自洽，不代表真实 LLM 的路由能力；评测任务也由同一作者编写。切真实模型需重跑评测并人工复核。
